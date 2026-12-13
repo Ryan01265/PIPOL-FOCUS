@@ -1,0 +1,424 @@
+import React, { useState } from "react";
+import { RotateCw, Sparkles, Trash2 } from "lucide-react";
+import { apiFetch, ApiError } from "../lib/api";
+import type { Flashcard, Subject } from "../types";
+
+interface FlashcardViewProps {
+  subjects: Subject[];
+  flashcards: Flashcard[];
+  onRefresh: () => Promise<void>;
+}
+
+export function FlashcardView({
+  subjects,
+  flashcards,
+  onRefresh,
+}: FlashcardViewProps) {
+  const [filterSubject, setFilterSubject] = useState<string>("tutte");
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+
+  // Creazione manuale o da programma
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>("");
+  const [selectedTopicTitle, setSelectedTopicTitle] = useState<string>("");
+  const [material, setMaterial] = useState("");
+  const [manualFront, setManualFront] = useState("");
+  const [manualBack, setManualBack] = useState("");
+  const [creationTab, setCreationTab] = useState<"ai" | "manuale">("ai");
+  const [loadingGen, setLoadingGen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  const visibleCards =
+    filterSubject === "tutte"
+      ? flashcards
+      : flashcards.filter((c) => c.subjectName === filterSubject);
+
+  const safeIndex =
+    visibleCards.length > 0 ? currentIndex % visibleCards.length : 0;
+  const activeCard = visibleCards[safeIndex] ?? null;
+
+  const chosenSubject = subjects.find((s) => s.id === selectedSubjectId);
+
+  async function handleReview(known: boolean) {
+    if (!activeCard) return;
+    await apiFetch(`/api/flashcards/${activeCard.id}/review`, {
+      method: "POST",
+      body: JSON.stringify({ known }),
+    });
+    setFlipped(false);
+    setCurrentIndex((prev) =>
+      visibleCards.length > 1 ? (prev + 1) % visibleCards.length : 0
+    );
+    await onRefresh();
+  }
+
+  async function handleGenerate(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setInfoMsg(null);
+
+    if (!selectedSubjectId) {
+      setError("Seleziona prima una materia dai tuoi Programmi.");
+      return;
+    }
+    if (!selectedTopicTitle && !material.trim()) {
+      setError(
+        "Seleziona un argomento del programma oppure incolla qualche appunto."
+      );
+      return;
+    }
+
+    setLoadingGen(true);
+    try {
+      const res = await apiFetch<{ flashcards: Flashcard[] }>(
+        "/api/flashcards/generate",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            subjectId: selectedSubjectId,
+            topicTitle: selectedTopicTitle,
+            material: material.trim(),
+          }),
+        }
+      );
+      setInfoMsg(
+        `Create ${res.flashcards.length} flashcard per ${
+          chosenSubject?.name ?? "la materia"
+        }.`
+      );
+      setMaterial("");
+      await onRefresh();
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Errore nella generazione delle flashcard."
+      );
+    } finally {
+      setLoadingGen(false);
+    }
+  }
+
+  async function handleManualAdd(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setInfoMsg(null);
+    if (!manualFront.trim() || !manualBack.trim()) {
+      setError("Inserisci sia la domanda (fronte) che la risposta (retro).");
+      return;
+    }
+
+    await apiFetch("/api/flashcards", {
+      method: "POST",
+      body: JSON.stringify({
+        subjectId: selectedSubjectId || null,
+        subjectName: chosenSubject?.name || "Generale",
+        topicTitle: selectedTopicTitle,
+        front: manualFront.trim(),
+        back: manualBack.trim(),
+      }),
+    });
+    setManualFront("");
+    setManualBack("");
+    setInfoMsg("Flashcard salvata nel tuo mazzo.");
+    await onRefresh();
+  }
+
+  async function handleDelete(id: string) {
+    await apiFetch(`/api/flashcards/${id}`, { method: "DELETE" });
+    setFlipped(false);
+    await onRefresh();
+  }
+
+  const subjectNames = Array.from(
+    new Set(flashcards.map((f) => f.subjectName))
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
+            Flashcard
+          </h2>
+          <p className="text-base text-slate-600 mt-1">
+            Ripassa i concetti chiave dei programmi girando le carte e segnando
+            cosa sai già.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label htmlFor="fc-filter" className="text-sm font-semibold text-slate-700">
+            Materia:
+          </label>
+          <select
+            id="fc-filter"
+            value={filterSubject}
+            onChange={(e) => {
+              setFilterSubject(e.target.value);
+              setCurrentIndex(0);
+              setFlipped(false);
+            }}
+            className="min-h-[42px] px-3.5 rounded-xl border border-sky-200 bg-white text-base text-slate-900"
+          >
+            <option value="tutte">Tutte ({flashcards.length})</option>
+            {subjectNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {activeCard ? (
+        <section className="bg-white rounded-3xl border border-sky-100 p-6 sm:p-8 space-y-5">
+          <div className="flex items-center justify-between text-sm text-slate-500">
+            <span>
+              {activeCard.subjectName}
+              {activeCard.topicTitle ? ` · ${activeCard.topicTitle}` : ""}
+            </span>
+            <span className="font-mono-num">
+              Carta {safeIndex + 1} di {visibleCards.length}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setFlipped((f) => !f)}
+            className="w-full min-h-[220px] rounded-2xl border border-sky-200 bg-sky-50/50 hover:bg-sky-50 p-6 sm:p-8 flex flex-col items-center justify-center text-center transition-colors cursor-pointer"
+          >
+            <span className="text-xs font-bold tracking-wide text-sky-700 mb-3">
+              {flipped ? "Risposta" : "Domanda"}
+            </span>
+            <p className="text-xl sm:text-2xl font-bold text-slate-900 leading-relaxed max-w-2xl">
+              {flipped ? activeCard.back : activeCard.front}
+            </p>
+            <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700">
+              <RotateCw className="w-4 h-4" aria-hidden="true" />
+              <span>Tocca per girare la carta</span>
+            </span>
+          </button>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => handleReview(false)}
+              className="min-h-[50px] px-5 py-3 rounded-2xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-base font-bold transition-colors cursor-pointer"
+            >
+              Non so ({activeCard.unknownCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => handleReview(true)}
+              className="min-h-[50px] px-5 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-base font-bold transition-colors cursor-pointer"
+            >
+              So ({activeCard.knownCount})
+            </button>
+          </div>
+        </section>
+      ) : (
+        <div className="bg-white rounded-3xl border border-sky-100 p-8 text-center">
+          <p className="text-lg font-semibold text-slate-800">
+            Nessuna flashcard disponibile
+          </p>
+          <p className="text-base text-slate-600 mt-1">
+            Genera carte automaticamente dai tuoi Programmi o creane una a mano
+            qui sotto.
+          </p>
+        </div>
+      )}
+
+      <section className="bg-white rounded-3xl border border-sky-100 p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 className="text-lg font-bold text-slate-900">
+            Crea nuove flashcard
+          </h3>
+          <div className="grid grid-cols-2 gap-1 p-1 bg-sky-50 rounded-xl self-start">
+            <button
+              type="button"
+              onClick={() => setCreationTab("ai")}
+              className={`min-h-[38px] px-4 rounded-lg text-sm font-semibold cursor-pointer ${
+                creationTab === "ai"
+                  ? "bg-white text-sky-700 shadow-xs"
+                  : "text-slate-600"
+              }`}
+            >
+              Da programma
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreationTab("manuale")}
+              className={`min-h-[38px] px-4 rounded-lg text-sm font-semibold cursor-pointer ${
+                creationTab === "manuale"
+                  ? "bg-white text-sky-700 shadow-xs"
+                  : "text-slate-600"
+              }`}
+            >
+              Manuale
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label
+              htmlFor="fc-subject"
+              className="block text-sm font-semibold text-slate-700 mb-1.5"
+            >
+              Materia (dai Programmi)
+            </label>
+            <select
+              id="fc-subject"
+              value={selectedSubjectId}
+              onChange={(e) => {
+                setSelectedSubjectId(e.target.value);
+                setSelectedTopicTitle("");
+              }}
+              className="w-full min-h-[46px] px-3.5 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900"
+            >
+              <option value="">Scegli una materia...</option>
+              {subjects.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="fc-topic"
+              className="block text-sm font-semibold text-slate-700 mb-1.5"
+            >
+              Argomento del programma
+            </label>
+            <select
+              id="fc-topic"
+              value={selectedTopicTitle}
+              onChange={(e) => setSelectedTopicTitle(e.target.value)}
+              disabled={!chosenSubject}
+              className="w-full min-h-[46px] px-3.5 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900 disabled:opacity-50"
+            >
+              <option value="">Tutta la materia / manuale</option>
+              {chosenSubject?.topics.map((t) => (
+                <option key={t.id} value={t.title}>
+                  {t.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {creationTab === "ai" ? (
+          <form onSubmit={handleGenerate} className="space-y-4">
+            <textarea
+              rows={3}
+              value={material}
+              onChange={(e) => setMaterial(e.target.value)}
+              placeholder="Facoltativo: incolla qui appunti o definizioni specifiche da trasformare in flashcard..."
+              className="w-full p-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-600 focus:bg-white"
+            />
+            <button
+              type="submit"
+              disabled={loadingGen}
+              className="min-h-[48px] px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-base font-semibold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Sparkles className="w-5 h-5" aria-hidden="true" />
+              <span>
+                {loadingGen
+                  ? "Generazione in corso..."
+                  : "Genera flashcard dall'argomento"}
+              </span>
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleManualAdd} className="space-y-3">
+            <input
+              type="text"
+              value={manualFront}
+              onChange={(e) => setManualFront(e.target.value)}
+              placeholder="Fronte (domanda o termine)"
+              className="w-full min-h-[46px] px-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900"
+            />
+            <textarea
+              rows={2}
+              value={manualBack}
+              onChange={(e) => setManualBack(e.target.value)}
+              placeholder="Retro (risposta o spiegazione)"
+              className="w-full p-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900"
+            />
+            <button
+              type="submit"
+              className="min-h-[46px] px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-base font-semibold cursor-pointer"
+            >
+              Salva flashcard
+            </button>
+          </form>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+          >
+            {error}
+          </div>
+        )}
+        {infoMsg && (
+          <div
+            role="status"
+            className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900"
+          >
+            {infoMsg}
+          </div>
+        )}
+      </section>
+
+      {visibleCards.length > 0 && (
+        <section className="bg-white rounded-3xl border border-sky-100 p-5 sm:p-6 space-y-3">
+          <h3 className="text-lg font-bold text-slate-900">
+            Elenco carte ({visibleCards.length})
+          </h3>
+          <ul className="divide-y divide-sky-100">
+            {visibleCards.map((card, idx) => (
+              <li
+                key={card.id}
+                className="py-3 flex items-start justify-between gap-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentIndex(idx);
+                    setFlipped(false);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="text-left flex-1 min-w-0 cursor-pointer"
+                >
+                  <p className="text-base font-semibold text-slate-900">
+                    {card.front}
+                  </p>
+                  <p className="text-sm text-slate-600 mt-0.5">{card.back}</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {card.subjectName}
+                    {card.topicTitle ? ` · ${card.topicTitle}` : ""} · So{" "}
+                    {card.knownCount} · Non so {card.unknownCount}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(card.id)}
+                  className="min-h-[40px] min-w-[40px] rounded-lg text-slate-400 hover:text-red-700 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                  aria-label="Elimina flashcard"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

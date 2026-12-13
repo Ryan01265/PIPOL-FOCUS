@@ -1,0 +1,6 @@
+{
+  "name": "Pipol Focus",
+  "description": "Pipol Focus — Web app di studio per studenti con timer Pomodoro, programmi, compiti, planner settimanale, flashcard, simulazioni di verifica, note e statistiche.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: pipol-focus
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SYNC_API_TOKEN
+        sync: false
+      - key: OWNER_CLAIM_CODE
+        sync: false
