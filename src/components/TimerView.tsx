@@ -48,6 +48,7 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const [selectedTask, setSelectedTask] = useState("");
+  const [breakType, setBreakType] = useState("Riposo");
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
   const totalSeconds = durations[mode] * 60;
@@ -276,27 +277,23 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
             )}
           </div>
 
+          {mode === "pomodoro" ? (
           <div className="w-full max-w-md">
-            <label
-              htmlFor="timer-subject"
-              className="block text-sm font-semibold text-slate-700 mb-2"
-            >
-              Compito della sessione (facoltativo)
-            </label>
-            <select
-              id="timer-subject"
-              value={selectedTask}
-              onChange={(e) => setSelectedTask(e.target.value)}
-              className="w-full min-h-[46px] px-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600"
-            >
+            <label htmlFor="timer-subject" className="block text-sm font-semibold text-slate-700 mb-2">Compito della sessione (facoltativo)</label>
+            <select id="timer-subject" value={selectedTask} onChange={(e) => setSelectedTask(e.target.value)} className="w-full min-h-[46px] px-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600">
               <option value="">Studio generale</option>
-              {tasks.map((t) => (
-                <option key={t.id} value={t.title}>
-                  {t.title}
-                </option>
-              ))}
+              {tasks.map((t) => (<option key={t.id} value={t.title}>{t.title}</option>))}
             </select>
           </div>
+          ) : (
+          <div className="w-full max-w-md">
+            <label htmlFor="break-type" className="block text-sm font-semibold text-slate-700 mb-2">Tipo di pausa</label>
+            <select id="break-type" value={breakType} onChange={(e) => setBreakType(e.target.value)} className="w-full min-h-[46px] px-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600">
+              <option>Riposo</option><option>Acqua e movimento</option><option>Respiro lento</option><option>Occhi lontano dallo schermo</option><option>Stretching leggero</option>
+            </select>
+            <p className="mt-2 text-sm text-slate-600">{breakType === "Acqua e movimento" ? "Bevi un po' d'acqua e fai due passi." : breakType === "Respiro lento" ? "Respira piano: inspira, trattieni, espira." : breakType === "Occhi lontano dallo schermo" ? "Guarda lontano per far riposare gli occhi." : breakType === "Stretching leggero" ? "Allunga collo, spalle e schiena con calma." : "Stacca davvero: niente studio per questi minuti."}</p>
+          </div>
+          )}
         </section>
 
         <section className="lg:col-span-5 bg-white rounded-3xl border border-sky-100 p-6">
