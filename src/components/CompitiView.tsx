@@ -7,12 +7,12 @@ import {
   formatItalianDate,
   getTodayRomeISO,
 } from "../lib/api";
-import type { ExamItem, PlannerSession, TaskItem } from "../types";
+import type { ExamItem, StatsData, TaskItem } from "../types";
 import { CalendarioCompiti } from "./CalendarioCompiti";
 
 interface CompitiViewProps {
   tasks: TaskItem[];
-  plannerSessions: PlannerSession[];
+  recordedSessions: StatsData["recentSessions"];
   exams: ExamItem[];
   mondayResetNotice?: boolean;
   onRefresh: () => Promise<void>;
@@ -23,7 +23,7 @@ interface CompitiViewProps {
  * Una sola lista di compiti, ognuno con titolo, scadenza, tipo,
  * progresso e stato. Nessuna materia o argomento separato da creare.
  */
-export function CompitiView({ tasks, plannerSessions, exams, onRefresh }: CompitiViewProps) {
+export function CompitiView({ tasks, recordedSessions, exams, onRefresh }: CompitiViewProps) {
   const todayISO = getTodayRomeISO();
   const tomorrowISO = addDaysISO(todayISO, 1);
 
@@ -455,12 +455,7 @@ export function CompitiView({ tasks, plannerSessions, exams, onRefresh }: Compit
         </div>
       )}
 
-      <CalendarioCompiti
-        plannerSessions={plannerSessions}
-        exams={exams}
-        tasks={tasks}
-        onRefresh={onRefresh}
-      />
+      <CalendarioCompiti recordedSessions={recordedSessions} exams={exams} tasks={tasks} />
     </div>
   );
 }

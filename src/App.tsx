@@ -24,7 +24,6 @@ import type {
   Flashcard,
   NavSection,
   NoteItem,
-  PlannerSession,
   StatsData,
   TaskItem,
   UserProfile,
@@ -59,7 +58,6 @@ export default function App() {
   const [migrationBanner, setMigrationBanner] = useState<string | null>(null);
 
   const [tasks, setTasks] = useState<TaskItem[]>([]);
-  const [plannerSessions, setPlannerSessions] = useState<PlannerSession[]>([]);
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [exams, setExams] = useState<ExamItem[]>([]);
   const [notes, setNotes] = useState<NoteItem[]>([]);
@@ -68,14 +66,12 @@ export default function App() {
   const loadAllUserData = useCallback(async () => {
     const [
       taskRes,
-      planRes,
       fcRes,
       examRes,
       noteRes,
       statsRes,
     ] = await Promise.all([
       apiFetch<{ tasks: TaskItem[] }>("/api/tasks"),
-      apiFetch<{ sessions: PlannerSession[] }>("/api/planner"),
       apiFetch<{ flashcards: Flashcard[] }>("/api/flashcards"),
       apiFetch<{ exams: ExamItem[]; mondayResetOccurred?: boolean }>(
         "/api/exams"
@@ -85,7 +81,6 @@ export default function App() {
     ]);
 
     setTasks(taskRes.tasks);
-    setPlannerSessions(planRes.sessions);
     setFlashcards(fcRes.flashcards);
     setExams(examRes.exams);
     setNotes(noteRes.notes);
@@ -146,7 +141,6 @@ export default function App() {
     await apiFetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setTasks([]);
-    setPlannerSessions([]);
     setFlashcards([]);
     setExams([]);
     setNotes([]);
@@ -155,14 +149,6 @@ export default function App() {
     setMobileMenuOpen(false);
     setMondayResetNotice(false);
     setMigrationBanner(null);
-  }
-
-  async function handleTogglePlannerSession(session: PlannerSession) {
-    await apiFetch(`/api/planner/${session.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ completed: !session.completed }),
-    });
-    await loadAllUserData();
   }
 
   if (!authChecked) {
@@ -276,18 +262,13 @@ export default function App() {
           )}
 
           {activeSection === "timer" && (
-            <TimerView
-              tasks={tasks}
-              plannerSessions={plannerSessions}
-              onTogglePlannerSession={handleTogglePlannerSession}
-              onSessionCompleted={loadAllUserData}
-            />
+<TimerView tasks={tasks} onSessionCompleted={loadAllUserData} />
           )}
 
           {activeSection === "compiti" && (
             <CompitiView
               tasks={tasks}
-              plannerSessions={plannerSessions}
+              recordedSessions={stats?.recentSessions ?? []}
               exams={exams}
               mondayResetNotice={mondayResetNotice}
               onRefresh={loadAllUserData}

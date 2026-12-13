@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Circle, Pause, Play, RotateCcw } from "lucide-react";
+import { Pause, Play, RotateCcw } from "lucide-react";
 import { apiFetch, getTodayRomeISO } from "../lib/api";
-import type { PlannerSession, TaskItem } from "../types";
+import type { TaskItem } from "../types";
 
 type TimerMode = "pomodoro" | "pausa_breve" | "pausa_lunga";
 
@@ -58,19 +58,8 @@ function playCompletionChime() {
   }
 }
 
-interface TimerViewProps {
-  tasks: TaskItem[];
-  plannerSessions: PlannerSession[];
-  onTogglePlannerSession: (session: PlannerSession) => Promise<void>;
-  onSessionCompleted: () => Promise<void>;
-}
-
-export function TimerView({
-  tasks,
-  plannerSessions,
-  onTogglePlannerSession,
-  onSessionCompleted,
-}: TimerViewProps) {
+interface TimerViewProps { tasks: TaskItem[]; onSessionCompleted: () => Promise<void>; }
+export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
   const [mode, setMode] = useState<TimerMode>("pomodoro");
   const [secondsLeft, setSecondsLeft] = useState(
     MODE_CONFIG.pomodoro.minutes * 60
@@ -83,9 +72,6 @@ export function TimerView({
   const endTimestampRef = useRef<number | null>(null);
 
   const todayISO = getTodayRomeISO();
-  const todaySessions = plannerSessions.filter(
-    (s) => s.sessionDate === todayISO
-  );
 
   function switchMode(nextMode: TimerMode) {
     setRunning(false);
@@ -176,7 +162,6 @@ export function TimerView({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - progressRatio);
 
-  const taskMap = new Map(tasks.map((t) => [t.id, t.title]));
   const dueTodayTasks = tasks.filter((t) => t.dueDate === todayISO && t.status !== "fatto");
 
   return (
@@ -315,73 +300,8 @@ export function TimerView({
         </section>
 
         <section className="lg:col-span-5 bg-white rounded-3xl border border-sky-100 p-6">
-          <div className="flex items-baseline justify-between gap-3 mb-4">
-            <h3 className="text-xl font-bold text-slate-900">
-              Attività di oggi
-            </h3>
-            <span className="text-sm font-medium text-slate-500 font-mono-num">
-              {todaySessions.length}{" "}
-              {todaySessions.length === 1 ? "sessione" : "sessioni"}
-            </span>
-          </div>
-
-          {todaySessions.length === 0 ? (
-            <div className="rounded-2xl bg-sky-50/60 border border-sky-100 p-5 text-base text-slate-600 leading-relaxed">
-              Non hai ancora pianificato sessioni per oggi nel calendario
-              dei Compiti.
-              {dueTodayTasks.length > 0 && (
-                <> Compiti in scadenza oggi: {dueTodayTasks.map((t) => t.title).join(", ")}.</>
-              )}
-            </div>
-          ) : (
-            <ul className="divide-y divide-sky-100">
-              {todaySessions.map((session) => {
-                const subjLabels = session.taskIds
-                  .map((id) => taskMap.get(id))
-                  .filter(Boolean);
-                return (
-                  <li key={session.id} className="py-3 first:pt-0 last:pb-0">
-                    <button
-                      type="button"
-                      onClick={() => onTogglePlannerSession(session)}
-                      className="w-full min-h-[48px] flex items-start gap-3 text-left rounded-xl p-2 hover:bg-sky-50/70 transition-colors cursor-pointer"
-                    >
-                      {session.completed ? (
-                        <CheckCircle2
-                          className="w-6 h-6 text-sky-600 shrink-0 mt-0.5"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Circle
-                          className="w-6 h-6 text-slate-400 shrink-0 mt-0.5"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={`text-base font-semibold ${
-                            session.completed
-                              ? "line-through text-slate-400"
-                              : "text-slate-900"
-                          }`}
-                        >
-                          {session.title}
-                        </p>
-                        <p className="text-sm text-slate-500 mt-0.5">
-                          <span className="font-mono-num">
-                            {session.durationMinutes} min
-                          </span>
-                          {subjLabels.length > 0 && (
-                            <> · {subjLabels.join(", ")}</>
-                          )}
-                        </p>
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <h3 className="text-xl font-bold text-slate-900 mb-4">Compiti in scadenza oggi</h3>
+          {dueTodayTasks.length === 0 ? <p className="rounded-2xl bg-sky-50/60 border border-sky-100 p-5 text-base text-slate-600">Nessun compito in scadenza oggi.</p> : <ul className="space-y-2">{dueTodayTasks.map((t) => <li key={t.id} className="rounded-xl bg-sky-50 px-4 py-3 font-semibold text-slate-900">{t.title} · {t.progress}%</li>)}</ul>}
         </section>
       </div>
     </div>

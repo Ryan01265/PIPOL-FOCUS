@@ -1493,7 +1493,7 @@ export function createApiRouter(): express.Router {
         totalSessions: pomodoroSessions.length,
         totalMinutes,
         streakDays,
-        recentSessions: studyRows.slice(0, 20).map((s) => ({
+        recentSessions: studyRows.map((s) => ({
           id: s.id,
           mode: s.mode,
           durationMinutes: s.duration_minutes,
