@@ -185,6 +185,7 @@ export function StatisticheView({ stats, tasks, onRefresh }: StatisticheViewProp
                 <span className="font-mono-num font-semibold text-sky-700 shrink-0">
                   {s.durationMinutes} min
                 </span>
+                <button type="button" onClick={async()=>{if(confirm("Eliminare questo record di studio?")){await apiFetch(`/api/study-sessions/${s.id}`,{method:"DELETE"}); await onRefresh?.();}}} className="min-h-[40px] px-3 rounded-xl border border-red-200 text-red-700 font-semibold">Elimina record</button>
               </li>
             ))}
           </ul>

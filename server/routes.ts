@@ -1546,14 +1546,18 @@ export function createApiRouter(): express.Router {
     res.json({ok:true,subjectName});
   });
 
+  router.delete("/study-sessions/:id", requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const info=db.prepare("DELETE FROM study_sessions WHERE id=? AND user_id=?").run(req.params.id,req.user!.id);
+    if(!info.changes) return res.status(404).json({error:"Sessione non trovata."});
+    res.json({ok:true});
+  });
+
   router.post(
     "/study-sessions",
     requireAuth,
     (req: AuthenticatedRequest, res: Response) => {
-      const mode =
-        req.body?.mode === "pausa_breve" || req.body?.mode === "pausa_lunga"
-          ? req.body.mode
-          : "pomodoro";
+      if (req.body?.mode && req.body.mode !== "pomodoro") return res.status(400).json({ error: "Solo le sessioni di studio vengono registrate." });
+      const mode = "pomodoro";
       const durationMinutes = Math.max(
         1,
         Math.min(180, Number(req.body?.durationMinutes) || 25)
