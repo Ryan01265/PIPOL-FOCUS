@@ -18,7 +18,7 @@ export function FlashcardView({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
 
-  // Creazione manuale o da programma
+  // Creazione manuale o dai Compiti
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>("");
   const [selectedTopicTitle, setSelectedTopicTitle] = useState<string>("");
   const [material, setMaterial] = useState("");
@@ -59,12 +59,12 @@ export function FlashcardView({
     setInfoMsg(null);
 
     if (!selectedSubjectId) {
-      setError("Seleziona prima una materia dai tuoi Programmi.");
+      setError("Seleziona prima una materia dai tuoi Compiti.");
       return;
     }
     if (!selectedTopicTitle && !material.trim()) {
       setError(
-        "Seleziona un argomento del programma oppure incolla qualche appunto."
+        "Seleziona un argomento dei Compiti oppure incolla qualche appunto."
       );
       return;
     }
@@ -143,7 +143,7 @@ export function FlashcardView({
             Flashcard
           </h2>
           <p className="text-base text-slate-600 mt-1">
-            Ripassa i concetti chiave dei programmi girando le carte e segnando
+            Ripassa i concetti chiave dei compiti girando le carte e segnando
             cosa sai già.
           </p>
         </div>
@@ -224,7 +224,7 @@ export function FlashcardView({
             Nessuna flashcard disponibile
           </p>
           <p className="text-base text-slate-600 mt-1">
-            Genera carte automaticamente dai tuoi Programmi o creane una a mano
+            Genera carte automaticamente dai tuoi Compiti o creane una a mano
             qui sotto.
           </p>
         </div>
@@ -245,7 +245,7 @@ export function FlashcardView({
                   : "text-slate-600"
               }`}
             >
-              Da programma
+              Dai Compiti
             </button>
             <button
               type="button"
@@ -267,7 +267,7 @@ export function FlashcardView({
               htmlFor="fc-subject"
               className="block text-sm font-semibold text-slate-700 mb-1.5"
             >
-              Materia (dai Programmi)
+              Materia (dai Compiti)
             </label>
             <select
               id="fc-subject"
@@ -292,7 +292,7 @@ export function FlashcardView({
               htmlFor="fc-topic"
               className="block text-sm font-semibold text-slate-700 mb-1.5"
             >
-              Argomento del programma
+              Argomento dei Compiti
             </label>
             <select
               id="fc-topic"

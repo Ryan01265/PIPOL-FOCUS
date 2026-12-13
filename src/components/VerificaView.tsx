@@ -6,7 +6,7 @@ interface VerificaViewProps {
   subjects: Subject[];
   exams: ExamItem[];
   mondayResetNotice: boolean;
-  onGoToProgrammi: () => void;
+  onGoToCompiti: () => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -21,7 +21,7 @@ export function VerificaView({
   subjects,
   exams,
   mondayResetNotice,
-  onGoToProgrammi,
+  onGoToCompiti,
   onRefresh,
 }: VerificaViewProps) {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>("");
@@ -61,7 +61,7 @@ export function VerificaView({
     setError(null);
 
     if (!selectedSubjectId) {
-      setError("Tocca una delle materie create in Programmi prima di continuare.");
+      setError("Tocca una delle materie create in Compiti prima di continuare.");
       return;
     }
     if (promptText.trim().length < 20) {
@@ -353,18 +353,18 @@ export function VerificaView({
             {subjects.length === 0 ? (
               <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-6 space-y-4">
                 <p className="text-base font-semibold text-slate-900">
-                  Non hai ancora nessuna materia in Programmi.
+                  Non hai ancora nessuna materia in Compiti.
                 </p>
                 <p className="text-base text-slate-700">
                   Per preparare una verifica, crea prima almeno una materia
-                  nella sezione Programmi, poi torna qui per selezionarla.
+                  nella sezione Compiti, poi torna qui per selezionarla.
                 </p>
                 <button
                   type="button"
-                  onClick={onGoToProgrammi}
+                  onClick={onGoToCompiti}
                   className="min-h-[48px] px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-base font-semibold cursor-pointer"
                 >
-                  Vai a Programmi
+                  Vai a Compiti
                 </button>
               </div>
             ) : (

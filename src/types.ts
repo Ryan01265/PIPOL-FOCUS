@@ -1,6 +1,5 @@
 export type NavSection =
   | "timer"
-  | "programmi"
   | "compiti"
   | "settimana"
   | "flashcard"

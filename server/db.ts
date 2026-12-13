@@ -284,7 +284,7 @@ export function getCurrentMondayISO(date: Date = new Date()): string {
 /**
  * Azzeramento settimanale automatico ogni lunedì:
  * azzera il progresso settimanale degli argomenti delle materie (topics.progress = 0, completed = 0),
- * lasciando sempre salvati i voti delle verifiche in `exams` e i programmi creati.
+ * lasciando sempre salvati i voti delle verifiche in `exams` e le materie create in Compiti.
  */
 export function applyWeeklyMondayResetIfNeeded(userId: string): boolean {
   const currentMonday = getCurrentMondayISO();

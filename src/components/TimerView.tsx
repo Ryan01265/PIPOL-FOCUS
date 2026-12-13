@@ -326,7 +326,7 @@ export function TimerView({
 
           {todaySessions.length === 0 ? (
             <div className="rounded-2xl bg-sky-50/60 border border-sky-100 p-5 text-base text-slate-600 leading-relaxed">
-              Non hai ancora programmato sessioni per oggi nella sezione
+              Non hai ancora pianificato sessioni per oggi nella sezione
               Settimana.
             </div>
           ) : (

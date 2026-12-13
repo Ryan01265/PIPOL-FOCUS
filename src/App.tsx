@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
-  BookOpen,
   CalendarDays,
   CheckSquare,
   Clock,
@@ -15,7 +14,6 @@ import {
 } from "lucide-react";
 import { AuthScreen } from "./components/AuthScreen";
 import { TimerView } from "./components/TimerView";
-import { ProgrammiView } from "./components/ProgrammiView";
 import { CompitiView } from "./components/CompitiView";
 import { SettimanaView } from "./components/SettimanaView";
 import { FlashcardView } from "./components/FlashcardView";
@@ -43,7 +41,6 @@ const NAV_ITEMS: Array<{
   icon: typeof Clock;
 }> = [
   { id: "timer", label: "Timer", icon: Clock },
-  { id: "programmi", label: "Programmi", icon: BookOpen },
   { id: "compiti", label: "Compiti", icon: CheckSquare },
   { id: "settimana", label: "Settimana", icon: CalendarDays },
   { id: "flashcard", label: "Flashcard", icon: Layers },
@@ -54,9 +51,9 @@ const NAV_ITEMS: Array<{
 
 const MOBILE_PRIMARY_TABS: NavSection[] = [
   "timer",
-  "programmi",
   "compiti",
   "settimana",
+  "verifica",
 ];
 
 export default function App() {
@@ -305,18 +302,11 @@ export default function App() {
             />
           )}
 
-          {activeSection === "programmi" && (
-            <ProgrammiView
-              subjects={subjects}
-              mondayResetNotice={mondayResetNotice}
-              onRefresh={loadAllUserData}
-            />
-          )}
-
           {activeSection === "compiti" && (
             <CompitiView
               tasks={tasks}
               subjects={subjects}
+              mondayResetNotice={mondayResetNotice}
               onRefresh={loadAllUserData}
             />
           )}
@@ -344,7 +334,7 @@ export default function App() {
               subjects={subjects}
               exams={exams}
               mondayResetNotice={mondayResetNotice}
-              onGoToProgrammi={() => selectSection("programmi")}
+              onGoToCompiti={() => selectSection("compiti")}
               onRefresh={loadAllUserData}
             />
           )}

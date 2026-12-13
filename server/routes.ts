@@ -550,7 +550,7 @@ export function createApiRouter(): express.Router {
 
       db.exec("BEGIN");
       try {
-        // 1. Programmi e argomenti
+        // 1. Materie e argomenti (sezione Compiti)
         const subjectNameToId = new Map<string, string>();
         const existingSubjs = db
           .prepare("SELECT id, name FROM subjects WHERE user_id = ?")
@@ -755,7 +755,7 @@ export function createApiRouter(): express.Router {
     }
   );
 
-  // ---------------- PROGRAMMI (MATERIE E ARGOMENTI) ----------------
+  // ---------------- COMPITI: MATERIE E ARGOMENTI ----------------
 
   router.get(
     "/subjects",
@@ -1589,7 +1589,7 @@ export function createApiRouter(): express.Router {
 
         if (!subj) {
           res.status(400).json({
-            error: "Seleziona prima una materia dai tuoi Programmi.",
+            error: "Seleziona prima una materia dai tuoi Compiti.",
           });
           return;
         }
@@ -1766,7 +1766,7 @@ export function createApiRouter(): express.Router {
 
         if (!subjectId) {
           res.status(400).json({
-            error: "Seleziona una materia toccando una delle materie create in Programmi.",
+            error: "Seleziona una materia toccando una delle materie create in Compiti.",
           });
           return;
         }
@@ -1778,7 +1778,7 @@ export function createApiRouter(): express.Router {
 
         if (!subj) {
           res.status(400).json({
-            error: "Materia non trovata nei tuoi Programmi.",
+            error: "Materia non trovata nei tuoi Compiti.",
           });
           return;
         }

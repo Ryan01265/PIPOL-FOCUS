@@ -149,7 +149,7 @@ export function SettimanaView({
             Settimana
           </h2>
           <p className="text-base text-slate-600 mt-1">
-            Pianifica le sessioni dalle materie dei Programmi. Le verifiche
+            Pianifica le sessioni dalle materie dei Compiti. Le verifiche
             appaiono sopra le sessioni del giorno.
           </p>
         </div>
@@ -254,11 +254,11 @@ export function SettimanaView({
 
         <div>
           <p className="text-sm font-semibold text-slate-700 mb-2">
-            Seleziona una o più materie dai Programmi
+            Seleziona una o più materie dai Compiti
           </p>
           {subjects.length === 0 ? (
             <p className="text-sm text-slate-500">
-              Nessuna materia in Programmi: puoi comunque scrivere un'attività
+              Nessuna materia in Compiti: puoi comunque scrivere un'attività
               sopra.
             </p>
           ) : (
