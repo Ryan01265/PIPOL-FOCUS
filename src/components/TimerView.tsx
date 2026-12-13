@@ -1,29 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { Pause, Play, Save } from "lucide-react";
 import { addDaysISO, apiFetch, getTodayRomeISO } from "../lib/api";
 import type { TaskItem } from "../types";
 
-type TimerMode = "pomodoro" | "pausa_breve" | "pausa_lunga";
-
-const MODE_CONFIG: Record<
-  TimerMode,
-  { label: string; minutes: number; subtitle: string }
-> = {
-  pomodoro: {
-    label: "Studio 25",
-    minutes: 25,
-    subtitle: "Sessione di concentrazione",
-  },
-  pausa_breve: {
-    label: "Pausa 5",
-    minutes: 5,
-    subtitle: "Pausa breve di riposo",
-  },
-  pausa_lunga: {
-    label: "Pausa 15",
-    minutes: 15,
-    subtitle: "Pausa lunga rigenerante",
-  },
+type TimerMode = "pomodoro" | "pausa";
+const MODE_CONFIG: Record<TimerMode, { label: string; defaultMinutes: number; subtitle: string }> = {
+  pomodoro: { label: "Studio", defaultMinutes: 25, subtitle: "Sessione di concentrazione" },
+  pausa: { label: "Pausa", defaultMinutes: 10, subtitle: "Pausa di riposo" },
 };
 
 /**
@@ -61,14 +44,13 @@ function playCompletionChime() {
 interface TimerViewProps { tasks: TaskItem[]; onSessionCompleted: () => Promise<void>; }
 export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
   const [mode, setMode] = useState<TimerMode>("pomodoro");
-  const [secondsLeft, setSecondsLeft] = useState(
-    MODE_CONFIG.pomodoro.minutes * 60
-  );
+  const [durations, setDurations] = useState<Record<TimerMode, number>>({ pomodoro: 25, pausa: 10 });
+  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const [selectedTask, setSelectedTask] = useState("");
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
-  const totalSeconds = MODE_CONFIG[mode].minutes * 60;
+  const totalSeconds = durations[mode] * 60;
   const endTimestampRef = useRef<number | null>(null);
 
   const todayISO = getTodayRomeISO();
@@ -77,7 +59,7 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
     setRunning(false);
     endTimestampRef.current = null;
     setMode(nextMode);
-    setSecondsLeft(MODE_CONFIG[nextMode].minutes * 60);
+    setSecondsLeft(durations[nextMode] * 60);
     setStatusBanner(null);
   }
 
@@ -102,11 +84,22 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
     setRunning(false);
   }
 
-  function handleReset() {
-    setRunning(false);
-    endTimestampRef.current = null;
-    setSecondsLeft(totalSeconds);
-    setStatusBanner(null);
+  async function handleSaveNow() {
+    const elapsedSeconds = Math.max(0, totalSeconds - secondsLeft);
+    if (elapsedSeconds <= 0) { setStatusBanner("Avvia prima il timer: non c'è ancora una sessione da salvare."); return; }
+    const durationMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
+    setRunning(false); endTimestampRef.current = null;
+    try {
+      await apiFetch("/api/study-sessions", { method: "POST", body: JSON.stringify({ mode: mode === "pausa" ? "pausa_breve" : "pomodoro", durationMinutes, subjectName: selectedTask }) });
+      await onSessionCompleted();
+      setStatusBanner(`Sessione salvata: ${durationMinutes} minuti registrati. Timer interrotto.`);
+      setSecondsLeft(totalSeconds);
+    } catch { setStatusBanner("Salvataggio non riuscito, riprova."); }
+  }
+  function changeDuration(next: number) {
+    const minutes = Math.max(1, Math.min(180, Math.round(next) || MODE_CONFIG[mode].defaultMinutes));
+    setDurations((prev) => ({ ...prev, [mode]: minutes }));
+    if (!running) setSecondsLeft(minutes * 60);
   }
 
   useEffect(() => {
@@ -127,7 +120,7 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
         playCompletionChime();
 
         const completedMode = mode;
-        const durationMinutes = MODE_CONFIG[completedMode].minutes;
+        const durationMinutes = durations[completedMode];
         setStatusBanner(
           completedMode === "pomodoro"
             ? "Sessione completata! Ottimo lavoro, prenditi una pausa."
@@ -137,7 +130,7 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
         apiFetch("/api/study-sessions", {
           method: "POST",
           body: JSON.stringify({
-            mode: completedMode,
+            mode: completedMode === "pausa" ? "pausa_breve" : "pomodoro",
             durationMinutes,
             subjectName: selectedTask,
           }),
@@ -148,7 +141,7 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
     }, 250);
 
     return () => window.clearInterval(timer);
-  }, [running, mode, selectedTask, onSessionCompleted]);
+  }, [running, mode, selectedTask, onSessionCompleted, durations]);
 
   const mins = Math.floor(secondsLeft / 60);
   const secs = secondsLeft % 60;
@@ -171,14 +164,14 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
           Timer di studio
         </h2>
         <p className="text-base text-slate-600">
-          Metodo Pomodoro 25 / 5 / 15 con segnale acustico a fine sessione.
+          Studio e Pausa 10, durate modificabili, segnale acustico a fine sessione.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-7 bg-white rounded-3xl border border-sky-100 p-6 sm:p-8 flex flex-col items-center">
           <div
-            className="grid grid-cols-3 gap-1.5 p-1.5 bg-sky-50 rounded-2xl w-full max-w-md mb-8"
+            className="grid grid-cols-2 gap-1.5 p-1.5 bg-sky-50 rounded-2xl w-full max-w-md mb-8"
             role="tablist"
             aria-label="Modalità timer"
           >
@@ -195,7 +188,7 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                {MODE_CONFIG[key].label}
+                {MODE_CONFIG[key].label} {durations[key]}
               </button>
             ))}
           </div>
@@ -268,14 +261,18 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
             )}
             <button
               type="button"
-              onClick={handleReset}
+              onClick={handleSaveNow}
               className="min-h-[52px] px-5 py-3 rounded-2xl border border-sky-200 bg-white hover:bg-sky-50 text-slate-800 text-base font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <RotateCcw className="w-5 h-5" aria-hidden="true" />
-              <span>Reset</span>
+              <Save className="w-5 h-5" aria-hidden="true" />
+              <span>Salva sessione ora</span>
             </button>
           </div>
 
+          <div className="w-full max-w-md mb-5 flex items-center justify-between gap-3 rounded-2xl bg-sky-50/60 border border-sky-100 px-4 py-3">
+            <label htmlFor="timer-duration" className="text-sm font-semibold text-slate-700">Durata {mode === "pomodoro" ? "studio" : "pausa"} (minuti)</label>
+            <input id="timer-duration" type="number" min={1} max={180} step={1} value={durations[mode]} disabled={running} onChange={(e) => changeDuration(Number(e.target.value))} className="w-24 min-h-[44px] px-3 rounded-xl border border-sky-200 bg-white text-base font-semibold text-slate-900 disabled:opacity-50" />
+          </div>
           <div className="w-full max-w-md">
             <label
               htmlFor="timer-subject"

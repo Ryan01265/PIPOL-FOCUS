@@ -5,7 +5,7 @@
 ## Cosa fa
 
 - **Account personale** con nome utente e password: i dati sono salvati sul server e si ritrovano su più dispositivi, isolati per ogni utente.
-- **Timer Pomodoro** 25/5/15 con le attività di studio del giorno.
+- **Timer Timer studio/pausa 10 con durate modificabili e salvataggio sessione immediato** 25/5/15 con le attività di studio del giorno.
 - **Compiti**: le materie e gli argomenti sono i compiti. Una sola lista di compiti con titolo, scadenza, tipo compito/verifica, progresso, stato ed evidenze Oggi/Domani/Scaduto, visibili solo dentro il proprio account. Nessuna materia o argomento separato da creare. I compiti completati si cancellano automaticamente dopo una settimana dal completamento, per non intasare il database.
 - **Calendario integrato nei Compiti**: niente pagina Settimana separata; dentro Compiti c’è una vera vista a calendario mensile: tutti i compiti compaiono nel giorno della loro scadenza, con verifiche evidenziate e solo le sessioni di studio registrate, nessuna sessione da pianificare.
 - **Timer, Flashcard, Verifica, Note e Statistiche** restano collegati agli stessi Compiti: generi flashcard e verifiche selezionando un compito, colleghi note e sessioni, vedi compiti e voti nelle statistiche. Modificare un compito si riflette nelle altre pagine.
