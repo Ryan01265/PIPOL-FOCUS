@@ -26,6 +26,7 @@ import {
   evaluateExamSubmission,
   generateExamFromPrompt,
   generateFlashcardsWithGemini,
+  generateWeekRecapText,
 } from "./gemini.ts";
 import type { GeneratedQuestion } from "./gemini.ts";
 
@@ -1513,6 +1514,28 @@ export function createApiRouter(): express.Router {
       });
     }
   );
+
+
+  router.get("/week-recap", requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    const today = getRomeDateISO();
+    const dow = new Date(today + "T12:00:00Z").getUTCDay();
+    if (dow !== 0) return res.status(404).json({ error: "Week Recap disponibile solo la domenica." });
+    const monday = getCurrentMondayISO();
+    const sessions = db.prepare("SELECT mode,duration_minutes,subject_name,study_date FROM study_sessions WHERE user_id=? AND study_date>=? AND study_date<=?").all(req.user!.id, monday, today) as any[];
+    const study = sessions.filter(x=>x.mode==="pomodoro");
+    const totalMinutes = study.reduce((a,x)=>a+x.duration_minutes,0);
+    const days = new Set(study.map(x=>x.study_date)).size;
+    const bySubject = new Map<string,number>();
+    for (const x of study) bySubject.set(x.subject_name||"Studio generale",(bySubject.get(x.subject_name||"Studio generale")||0)+x.duration_minutes);
+    const topSubjects=[...bySubject].map(([name,minutes])=>({name,minutes})).sort((a,b)=>b.minutes-a.minutes).slice(0,3);
+    const grades = db.prepare("SELECT subject_name,score_tenths FROM exams WHERE user_id=? AND status='completata' AND score_tenths IS NOT NULL AND substr(completed_at,1,10)>=?").all(req.user!.id,monday) as any[];
+    const avgGrade = grades.length ? Math.round(grades.reduce((a,x)=>a+x.score_tenths,0)/grades.length*10)/10 : null;
+    const metrics={weekStart:monday,weekEnd:today,sessions:study.length,totalMinutes,averageDailyMinutes:Math.round(totalMinutes/7),activeDays:days,topSubjects,gradesCount:grades.length,averageGrade:avgGrade,bestGrade:grades.length?Math.max(...grades.map(x=>x.score_tenths)):null};
+    let text="";
+    try { text=await generateWeekRecapText(JSON.stringify(metrics)); } catch {}
+    if(!text) text=`Questa settimana hai fatto ${metrics.sessions} sessioni per ${totalMinutes} minuti. ${topSubjects[0]?`Hai studiato soprattutto ${topSubjects[0].name}.`:""} Continua così, un passo alla volta.`;
+    res.json({metrics,text,aiGenerated:!!text});
+  });
 
   router.post(
     "/study-sessions",

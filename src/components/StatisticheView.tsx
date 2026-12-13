@@ -1,5 +1,27 @@
-import { formatItalianDate } from "../lib/api";
+import { useEffect, useState } from "react";
+import { apiFetch, formatItalianDate, getTodayRomeISO } from "../lib/api";
 import type { StatsData, TaskItem } from "../types";
+
+
+function WeekRecap() {
+  const [data,setData]=useState<any>(null); const [err,setErr]=useState("");
+  const today=getTodayRomeISO(); const isSunday=new Date(today+"T12:00:00Z").getUTCDay()===0;
+  useEffect(()=>{ if(isSunday) apiFetch("/api/week-recap").then(setData).catch(()=>setErr("Week Recap non disponibile ora.")); },[isSunday]);
+  if(!isSunday) return null;
+  const month=Number(today.slice(5,7));
+  const season=month===12||month<=2?{e:"❄️",label:"Week Recap invernale",cls:"from-sky-100 to-indigo-100"}:month<=5?{e:"🌸",label:"Week Recap primaverile",cls:"from-pink-100 to-emerald-100"}:month<=8?{e:"☀️",label:"Week Recap estivo",cls:"from-amber-100 to-sky-100"}:{e:"🍂",label:"Week Recap autunnale",cls:"from-orange-100 to-amber-100"};
+  return <section className={`relative overflow-hidden rounded-3xl border border-sky-100 bg-gradient-to-br ${season.cls} p-6`}>
+    <div aria-hidden className="pointer-events-none absolute inset-0 text-2xl opacity-70"><span className="absolute left-4 top-3 animate-bounce">{season.e}</span><span className="absolute right-8 top-6 animate-pulse">{season.e}</span><span className="absolute right-20 bottom-4 animate-bounce">{season.e}</span></div>
+    <div className="relative"><h3 className="text-2xl font-bold text-slate-900">{season.e} {season.label}</h3><p className="text-sm text-slate-600">Solo per oggi, domenica: la tua settimana in breve.</p>
+    {err&&<p className="mt-3 text-base">{err}</p>}{!data&&!err&&<p className="mt-3 text-base">Genero il recap della settimana…</p>}
+    {data&&<><p className="mt-4 text-base leading-relaxed text-slate-800">{data.text}</p>
+    <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {[["Sessioni",data.metrics.sessions],["Minuti totali",data.metrics.totalMinutes],["Media al giorno",data.metrics.averageDailyMinutes+" min"],["Giorni attivi",data.metrics.activeDays]].map(([k,v])=><div key={k} className="rounded-2xl bg-white/80 p-3"><p className="text-xs font-semibold text-slate-600">{k}</p><p className="text-xl font-bold">{v}</p></div>)}
+    </div>
+    {data.metrics.topSubjects.length>0&&<p className="mt-3 text-base"><strong>Più studiate:</strong> {data.metrics.topSubjects.map((x:any)=>`${x.name} (${x.minutes} min)`).join(" · ")}</p>}
+    {data.metrics.gradesCount>0&&<p className="mt-1 text-base"><strong>Verifiche:</strong> {data.metrics.gradesCount} · media {data.metrics.averageGrade}/10 · migliore {data.metrics.bestGrade}/10</p>}
+    </>}</div></section>;
+}
 
 interface StatisticheViewProps {
   stats: StatsData | null;
@@ -27,6 +49,7 @@ export function StatisticheView({ stats, tasks }: StatisticheViewProps) {
         </p>
       </div>
 
+      <WeekRecap />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white rounded-3xl border border-sky-100 p-6">
           <p className="text-sm font-semibold text-slate-600">

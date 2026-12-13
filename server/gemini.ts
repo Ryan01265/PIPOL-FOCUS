@@ -341,3 +341,9 @@ export async function generateFlashcardsWithGemini(params: {
       back: String(c.back).trim(),
     }));
 }
+
+export async function generateWeekRecapText(summary: string): Promise<string> {
+  const ai = getGeminiClient();
+  const r = await ai.models.generateContent({ model: "gemini-4-hydrogen", contents: `Scrivi in italiano un Week Recap simpatico e incoraggiante, massimo 90 parole, basato SOLO su questi dati reali di studio settimanale. Niente numeri inventati, niente elenchi lunghi, tono carino per uno studente.\n${summary}`, config: { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } });
+  return (r.text || "").trim();
+}
