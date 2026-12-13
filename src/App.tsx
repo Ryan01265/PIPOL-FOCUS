@@ -302,7 +302,7 @@ export default function App() {
             />
           )}
 
-          {activeSection === "statistiche" && <StatisticheView stats={stats} tasks={tasks} />}
+          {activeSection === "statistiche" && <StatisticheView stats={stats} tasks={tasks} onRefresh={loadAllUserData} />}
 
         </div>
       </main>

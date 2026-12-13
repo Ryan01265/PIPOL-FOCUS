@@ -1537,6 +1537,15 @@ export function createApiRouter(): express.Router {
     res.json({metrics,text,aiGenerated:!!text});
   });
 
+
+  router.patch("/study-sessions/:id", requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const mode = req.body?.mode;
+    if (!["pomodoro","pausa_breve","pausa_lunga"].includes(mode)) return res.status(400).json({error:"Tipo sessione non valido."});
+    const info=db.prepare("UPDATE study_sessions SET mode=? WHERE id=? AND user_id=?").run(mode,req.params.id,req.user!.id);
+    if(!info.changes) return res.status(404).json({error:"Sessione non trovata."});
+    res.json({ok:true,mode});
+  });
+
   router.post(
     "/study-sessions",
     requireAuth,

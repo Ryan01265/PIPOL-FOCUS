@@ -28,7 +28,7 @@ interface StatisticheViewProps {
   tasks: TaskItem[];
 }
 
-export function StatisticheView({ stats, tasks }: StatisticheViewProps) {
+export function StatisticheView({ stats, tasks, onRefresh }: StatisticheViewProps & { onRefresh?: () => Promise<void> }) {
   if (!stats) {
     return (
       <div className="bg-white rounded-3xl border border-sky-100 p-8 text-base text-slate-600">
@@ -175,13 +175,7 @@ export function StatisticheView({ stats, tasks }: StatisticheViewProps) {
                 className="py-2.5 flex items-center justify-between gap-3 text-base"
               >
                 <div>
-                  <span className="font-semibold text-slate-900">
-                    {s.mode === "pomodoro"
-                      ? "Studio Pomodoro"
-                      : s.mode === "pausa_breve"
-                      ? "Pausa breve"
-                      : "Pausa lunga"}
-                  </span>
+                  <select aria-label="Tipo di sessione registrata" value={s.mode} onChange={async(e)=>{await apiFetch(`/api/study-sessions/${s.id}`,{method:"PATCH",body:JSON.stringify({mode:e.target.value})}); await onRefresh?.();}} className="min-h-[40px] rounded-xl border border-sky-200 bg-sky-50/50 px-2 font-semibold text-slate-900"><option value="pomodoro">Studio</option><option value="pausa_breve">Pausa</option><option value="pausa_lunga">Pausa lunga</option></select>
                   {s.subjectName && (
                     <span className="text-slate-600"> · {s.subjectName}</span>
                   )}
