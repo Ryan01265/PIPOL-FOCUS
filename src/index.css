@@ -45,3 +45,49 @@
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* Slider progresso Compiti: trascinamento fluido, pollice grande per il touch */
+.progress-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 28px;
+  background: transparent;
+}
+.progress-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+}
+.progress-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -9px;
+  border-radius: 999px;
+  background: #0284c7;
+  border: 3px solid #ffffff;
+  box-shadow: 0 1px 4px rgb(2 132 199 / 0.45);
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+.progress-slider:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+  box-shadow: 0 2px 8px rgb(2 132 199 / 0.55);
+}
+.progress-slider::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+}
+.progress-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #0284c7;
+  border: 3px solid #ffffff;
+  box-shadow: 0 1px 4px rgb(2 132 199 / 0.45);
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+.progress-slider:active::-moz-range-thumb {
+  transform: scale(1.15);
+}

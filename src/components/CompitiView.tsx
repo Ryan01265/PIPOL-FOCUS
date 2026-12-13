@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   addDaysISO,
@@ -33,6 +33,16 @@ export function CompitiView({ tasks, plannerSessions, exams, onRefresh }: Compit
   const [filter, setFilter] = useState<"tutti" | "da_fare" | "fatto">("tutti");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Progresso in trascinamento: anteprima locale immediata, salvataggio debounced.
+  const [draftProgress, setDraftProgress] = useState<Record<string, number>>({});
+  const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const pendingProgress = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    const timers = saveTimers.current;
+    return () => Object.values(timers).forEach(clearTimeout);
+  }, []);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -94,12 +104,46 @@ export function CompitiView({ tasks, plannerSessions, exams, onRefresh }: Compit
     }
   }
 
-  async function handleProgressChange(task: TaskItem, progress: number) {
-    await apiFetch(`/api/tasks/${task.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ progress }),
-    });
-    await onRefresh();
+  async function saveProgress(taskId: string, progress: number) {
+    try {
+      await apiFetch(`/api/tasks/${taskId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ progress }),
+      });
+      await onRefresh();
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Errore salvataggio progresso."
+      );
+    } finally {
+      setDraftProgress((prev) => {
+        if (prev[taskId] !== progress) return prev;
+        const next = { ...prev };
+        delete next[taskId];
+        return next;
+      });
+    }
+  }
+
+  function handleProgressInput(task: TaskItem, progress: number) {
+    const value = Math.min(100, Math.max(0, Math.round(progress)));
+    setDraftProgress((prev) => ({ ...prev, [task.id]: value }));
+    pendingProgress.current[task.id] = value;
+    clearTimeout(saveTimers.current[task.id]);
+    saveTimers.current[task.id] = setTimeout(() => {
+      const pending = pendingProgress.current[task.id];
+      delete pendingProgress.current[task.id];
+      if (pending !== undefined) void saveProgress(task.id, pending);
+    }, 450);
+  }
+
+  function flushProgress(task: TaskItem) {
+    clearTimeout(saveTimers.current[task.id]);
+    const pending = pendingProgress.current[task.id];
+    delete pendingProgress.current[task.id];
+    if (pending !== undefined && pending !== task.progress) {
+      void saveProgress(task.id, pending);
+    }
   }
 
   async function handleToggleStatus(task: TaskItem) {
@@ -241,6 +285,7 @@ export function CompitiView({ tasks, plannerSessions, exams, onRefresh }: Compit
             const u = urgency(task.dueDate);
             const isVerifica = task.type === "verifica";
             const isDone = task.status === "fatto";
+            const progress = draftProgress[task.id] ?? task.progress;
             const highlight =
               !isDone && u.tone === "today"
                 ? "border-sky-400 bg-sky-50/60"
@@ -365,8 +410,8 @@ export function CompitiView({ tasks, plannerSessions, exams, onRefresh }: Compit
 
                 <div className="w-full h-3 bg-sky-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-sky-600 rounded-full transition-all duration-200"
-                    style={{ width: `${task.progress}%` }}
+                    className="h-full bg-sky-600 rounded-full transition-[width] duration-100 ease-out will-change-[width]"
+                    style={{ width: `${progress}%` }}
                   />
                 </div>
                 <div className="flex items-center gap-3">
@@ -374,16 +419,21 @@ export function CompitiView({ tasks, plannerSessions, exams, onRefresh }: Compit
                     type="range"
                     min={0}
                     max={100}
-                    step={10}
-                    value={task.progress}
+                    step={1}
+                    value={progress}
                     aria-label={`Progresso per ${task.title}`}
-                    onChange={(e) =>
-                      handleProgressChange(task, Number(e.target.value))
+                    aria-valuetext={`${progress}%`}
+                    onInput={(e) =>
+                      handleProgressInput(task, Number(e.currentTarget.value))
                     }
-                    className="flex-1 accent-sky-600 h-2 cursor-pointer"
+                    onPointerUp={() => flushProgress(task)}
+                    onTouchEnd={() => flushProgress(task)}
+                    onBlur={() => flushProgress(task)}
+                    onKeyUp={() => flushProgress(task)}
+                    className="progress-slider flex-1 accent-sky-600 cursor-pointer touch-pan-y"
                   />
                   <span className="font-mono-num text-sm font-semibold text-slate-700 w-10 text-right">
-                    {task.progress}%
+                    {progress}%
                   </span>
                   <button
                     type="button"
