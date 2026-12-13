@@ -1,19 +1,12 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Circle,
-  Plus,
   Trash2,
 } from "lucide-react";
-import {
-  addDaysISO,
-  apiFetch,
-  ApiError,
-  formatItalianDate,
-  getTodayRomeISO,
-} from "../lib/api";
+import { addDaysISO, apiFetch, formatItalianDate, getTodayRomeISO } from "../lib/api";
 import type { ExamItem, PlannerSession, TaskItem } from "../types";
 
 function getMondayOfWeek(isoDate: string): string {
@@ -50,60 +43,11 @@ export function CalendarioCompiti({
   const todayISO = getTodayRomeISO();
   const [visibleMonth, setVisibleMonth] = useState(() => todayISO.slice(0, 8) + "01");
   const [selectedDay, setSelectedDay] = useState(todayISO);
-  const [title, setTitle] = useState("");
-  const [durationMinutes, setDurationMinutes] = useState(25);
-  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const calendarStart = getMondayOfWeek(visibleMonth);
   const calendarDays = Array.from({ length: 42 }, (_, idx) => addDaysISO(calendarStart, idx));
 
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
-
-  function toggleTaskId(id: string) {
-    setSelectedTaskIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  }
-
-  async function handleCreateSession(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!title.trim() && selectedTaskIds.length === 0) {
-      setError("Scrivi un'attività o seleziona almeno un compito.");
-      return;
-    }
-
-    const derivedTitle =
-      title.trim() ||
-      selectedTaskIds
-        .map((id) => taskMap.get(id)?.title)
-        .filter(Boolean)
-        .join(" + ");
-
-    setBusy(true);
-    try {
-      await apiFetch("/api/planner", {
-        method: "POST",
-        body: JSON.stringify({
-          sessionDate: selectedDay,
-          title: derivedTitle,
-          taskIds: selectedTaskIds,
-          durationMinutes,
-        }),
-      });
-      setTitle("");
-      setSelectedTaskIds([]);
-      await onRefresh();
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Errore creazione sessione."
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function handleToggleComplete(session: PlannerSession) {
     await apiFetch(`/api/planner/${session.id}`, {
@@ -159,114 +103,6 @@ export function CalendarioCompiti({
           </button>
         </div>
       </div>
-
-      <form
-        onSubmit={handleCreateSession}
-        className="bg-white rounded-3xl border border-sky-100 p-5 sm:p-6 space-y-5"
-      >
-        <h3 className="text-lg font-bold text-slate-900">
-          Nuova sessione di studio
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label
-              htmlFor="planner-day"
-              className="block text-sm font-semibold text-slate-700 mb-1.5"
-            >
-              Giorno
-            </label>
-            <input id="planner-day" type="date" value={selectedDay} onChange={(e) => { setSelectedDay(e.target.value); if (e.target.value) setVisibleMonth(e.target.value.slice(0, 8) + "01"); }} className="w-full min-h-[46px] px-3.5 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900" />
-          </div>
-
-          <div>
-            <label
-              htmlFor="planner-title"
-              className="block text-sm font-semibold text-slate-700 mb-1.5"
-            >
-              Attività (facoltativa)
-            </label>
-            <input
-              id="planner-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Es. Ripasso capitolo 3"
-              className="w-full min-h-[46px] px-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900 placeholder:text-slate-400"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="planner-duration"
-              className="block text-sm font-semibold text-slate-700 mb-1.5"
-            >
-              Durata (minuti)
-            </label>
-            <input
-              id="planner-duration"
-              type="number"
-              min={5}
-              max={240}
-              step={5}
-              value={durationMinutes}
-              onChange={(e) => setDurationMinutes(Number(e.target.value) || 25)}
-              className="w-full min-h-[46px] px-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base font-mono-num text-slate-900"
-            />
-          </div>
-        </div>
-
-        <div>
-          <p className="text-sm font-semibold text-slate-700 mb-2">
-            Seleziona uno o più compiti dai Compiti
-          </p>
-          {tasks.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              Nessun compito in Compiti: puoi comunque scrivere un'attività
-              sopra.
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {tasks.map((task) => {
-                const active = selectedTaskIds.includes(task.id);
-                return (
-                  <button
-                    key={task.id}
-                    type="button"
-                    onClick={() => toggleTaskId(task.id)}
-                    className={`min-h-[42px] px-4 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
-                      active
-                        ? "bg-sky-600 border-sky-600 text-white"
-                        : "bg-sky-50/60 border-sky-200 text-slate-800 hover:bg-sky-100/70"
-                    }`}
-                  >
-                    {task.title}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-
-        {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-800"
-          >
-            {error}
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="min-h-[48px] px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-base font-semibold inline-flex items-center gap-2 cursor-pointer"
-        >
-          <Plus className="w-5 h-5" aria-hidden="true" />
-          <span>Salva nel calendario</span>
-        </button>
-      </form>
 
       <section className="bg-white rounded-3xl border border-sky-100 p-3 sm:p-5" aria-label={`Calendario ${monthLabel(visibleMonth)}`}>
         <h3 className="text-xl font-bold text-slate-900 capitalize mb-3 px-1">{monthLabel(visibleMonth)}</h3>
