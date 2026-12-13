@@ -19,7 +19,8 @@ interface CompitiViewProps {
 /**
  * Sezione unica Compiti: materie, argomenti e progresso (funzionalità
  * prima separata) insieme a compiti/verifiche con scadenza, stato,
- * evidenze Oggi/Domani e sincronizzazione privata.
+ * evidenze Oggi/Domani. I compiti si inseriscono e modificano
+ * direttamente nell'account.
  * I dati materie restano gli stessi usati da Settimana, Flashcard,
  * Timer, Verifica e Statistiche.
  */
@@ -529,7 +530,7 @@ function CompitiScadenzePanel({
           </h3>
           <p className="text-base text-slate-600 mt-1">
             Ordinati per scadenza, con evidenza su Oggi, Domani e Verifiche.
-            I compiti sincronizzati restano privati nel tuo account.
+            I compiti restano privati nel tuo account.
           </p>
         </div>
 
@@ -638,8 +639,8 @@ function CompitiScadenzePanel({
           Nessun compito in questa vista
         </p>
         <p className="text-base text-slate-600 mt-2">
-          I compiti aggiunti a mano o sincronizzati per il tuo account
-          compariranno qui ordinati per scadenza.
+          I compiti aggiunti nel tuo account compariranno qui ordinati per
+          scadenza.
         </p>
       </div>
     ) : (
@@ -693,10 +694,6 @@ function CompitiScadenzePanel({
                         </span>
                       </>
                     )}
-                    <span aria-hidden="true">·</span>
-                    <span className="text-slate-500">
-                      {task.source === "sync" ? "Sincronizzato" : "Manuale"}
-                    </span>
                   </div>
 
                   <h3

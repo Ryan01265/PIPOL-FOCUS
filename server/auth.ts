@@ -226,16 +226,3 @@ export function requireAuth(
   next();
 }
 
-export function requireOwnerRyan(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): void {
-  if (!req.user || req.user.usernameLower !== "ryan") {
-    res.status(403).json({
-      error: "Sezione riservata esclusivamente all'account proprietario Ryan.",
-    });
-    return;
-  }
-  next();
-}

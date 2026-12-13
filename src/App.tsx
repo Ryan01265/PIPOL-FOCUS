@@ -9,7 +9,6 @@ import {
   LogOut,
   Menu,
   NotebookPen,
-  RefreshCw,
   X,
 } from "lucide-react";
 import { AuthScreen } from "./components/AuthScreen";
@@ -20,7 +19,6 @@ import { FlashcardView } from "./components/FlashcardView";
 import { VerificaView } from "./components/VerificaView";
 import { NoteView } from "./components/NoteView";
 import { StatisticheView } from "./components/StatisticheView";
-import { AdminSyncView } from "./components/AdminSyncView";
 import { apiFetch } from "./lib/api";
 import { migrateLegacyLocalStorageIfPresent } from "./lib/legacyMigration";
 import type {
@@ -193,12 +191,7 @@ export default function App() {
     return <AuthScreen onAuthenticated={handleSessionEstablished} />;
   }
 
-  const allNavItems = user.isOwner
-    ? [
-        ...NAV_ITEMS,
-        { id: "admin_sync" as NavSection, label: "Admin Sync", icon: RefreshCw },
-      ]
-    : NAV_ITEMS;
+  const allNavItems = NAV_ITEMS;
 
   const secondaryNavItems = allNavItems.filter(
     (item) => !MOBILE_PRIMARY_TABS.includes(item.id)
@@ -349,9 +342,6 @@ export default function App() {
 
           {activeSection === "statistiche" && <StatisticheView stats={stats} />}
 
-          {activeSection === "admin_sync" && user.isOwner && (
-            <AdminSyncView onTasksSynced={loadAllUserData} />
-          )}
         </div>
       </main>
 
@@ -400,7 +390,7 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Sheet mobile per Flashcard, Verifica, Note, Statistiche, Admin Sync e Esci */}
+      {/* Sheet mobile per Flashcard, Verifica, Note, Statistiche e Esci */}
       {mobileMenuOpen && (
         <div
           className="md:hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end"

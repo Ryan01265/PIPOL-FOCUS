@@ -5,8 +5,7 @@ export type NavSection =
   | "flashcard"
   | "verifica"
   | "note"
-  | "statistiche"
-  | "admin_sync";
+  | "statistiche";
 
 export interface UserProfile {
   id: string;
@@ -40,7 +39,6 @@ export interface TaskItem {
   type: "compito" | "verifica";
   status: "da_fare" | "fatto";
   progress: number;
-  source: "sync" | "manuale";
   createdAt: string;
   updatedAt: string;
 }
@@ -143,11 +141,3 @@ export interface StatsData {
   }>;
 }
 
-export interface SyncLog {
-  id: string;
-  added: number;
-  updated: number;
-  removed: number;
-  totalReceived: number;
-  syncedAt: string;
-}

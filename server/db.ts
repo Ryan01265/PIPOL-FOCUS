@@ -233,17 +233,6 @@ db.exec(`
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 
-  CREATE TABLE IF NOT EXISTS sync_logs (
-    id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL,
-    added INTEGER NOT NULL,
-    updated INTEGER NOT NULL,
-    removed INTEGER NOT NULL,
-    total_received INTEGER NOT NULL,
-    synced_at TEXT NOT NULL,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-  );
-
   CREATE INDEX IF NOT EXISTS idx_subjects_user ON subjects(user_id);
   CREATE INDEX IF NOT EXISTS idx_topics_user_subj ON topics(user_id, subject_id);
   CREATE INDEX IF NOT EXISTS idx_tasks_user_due ON tasks(user_id, due_date);
@@ -253,6 +242,17 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_notes_user ON notes(user_id);
   CREATE INDEX IF NOT EXISTS idx_study_user_date ON study_sessions(user_id, study_date);
 `);
+
+// Compatibilita dati esistenti: eventuali compiti creati in passato dalla
+// vecchia funzione esterna diventano compiti normali modificabili, e gli
+// eventuali vecchi token vengono azzerati. Le colonne restano solo per non
+// rompere database gia esistenti; nessuna logica le usa piu.
+try {
+  db.exec("UPDATE tasks SET source = 'manuale' WHERE source = 'sync'");
+  db.exec("UPDATE users SET sync_token_hash = NULL WHERE sync_token_hash IS NOT NULL");
+} catch {
+  // Database nuovi senza colonne legacy: nessuna azione necessaria.
+}
 
 /**
  * Calcola la data ISO (YYYY-MM-DD) del lunedì della settimana corrente

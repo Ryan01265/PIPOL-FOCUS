@@ -10,13 +10,11 @@ import {
 import {
   clearSessionCookie,
   createUserSession,
-  generateOpaqueToken,
   getUserFromRequest,
   hashPassword,
   hashToken,
   parseCookieHeader,
   requireAuth,
-  requireOwnerRyan,
   safeEqualHex,
   SESSION_COOKIE_NAME,
   verifyPassword,
@@ -29,13 +27,6 @@ import {
 } from "./gemini.ts";
 import type { GeneratedQuestion } from "./gemini.ts";
 
-interface IncomingSyncTask {
-  titolo?: unknown;
-  materia?: unknown;
-  scadenza?: unknown;
-  tipo?: unknown;
-}
-
 function normalizeDueDate(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -47,166 +38,6 @@ function normalizeDueDate(raw: unknown): string | null {
     return `${slashMatch[3]}-${slashMatch[2]}-${slashMatch[1]}`;
   }
   return null;
-}
-
-/**
- * Esegue l'importazione / sincronizzazione in blocco dei compiti con origine "sync".
- * Aggiorna i compiti "sync" esistenti con stessa scadenza + titolo, aggiunge i nuovi
- * e rimuove i compiti "sync" non più presenti, senza mai toccare i compiti "manuale".
- */
-function performBulkTaskSync(userId: string, rawItems: IncomingSyncTask[]) {
-  const validItems: Array<{
-    title: string;
-    subjectName: string;
-    dueDate: string;
-    type: "compito" | "verifica";
-  }> = [];
-
-  for (let i = 0; i < rawItems.length; i++) {
-    const item = rawItems[i];
-    if (!item || typeof item !== "object") {
-      throw new Error(`Elemento #${i + 1} non valido.`);
-    }
-    const title = typeof item.titolo === "string" ? item.titolo.trim() : "";
-    const subjectName =
-      typeof item.materia === "string" ? item.materia.trim() : "";
-    const dueDate = normalizeDueDate(item.scadenza);
-    const rawType =
-      typeof item.tipo === "string" ? item.tipo.trim().toLowerCase() : "compito";
-    const type: "compito" | "verifica" =
-      rawType === "verifica" ? "verifica" : "compito";
-
-    if (!title) {
-      throw new Error(`Elemento #${i + 1}: campo "titolo" obbligatorio.`);
-    }
-    if (!subjectName) {
-      throw new Error(`Elemento #${i + 1}: campo "materia" obbligatorio.`);
-    }
-    if (!dueDate) {
-      throw new Error(
-        `Elemento #${i + 1}: campo "scadenza" deve essere YYYY-MM-DD (o GG/MM/AAAA).`
-      );
-    }
-    if (
-      typeof item.tipo === "string" &&
-      rawType !== "compito" &&
-      rawType !== "verifica"
-    ) {
-      throw new Error(
-        `Elemento #${i + 1}: campo "tipo" deve essere "compito" o "verifica".`
-      );
-    }
-
-    validItems.push({ title, subjectName, dueDate, type });
-  }
-
-  const nowIso = new Date().toISOString();
-  let added = 0;
-  let updated = 0;
-  let removed = 0;
-
-  db.exec("BEGIN");
-  try {
-    const existingSyncRows = db
-      .prepare(
-        "SELECT id, title, subject_name, due_date, type FROM tasks WHERE user_id = ? AND source = 'sync'"
-      )
-      .all(userId) as Array<{
-      id: string;
-      title: string;
-      subject_name: string;
-      due_date: string;
-      type: string;
-    }>;
-
-    const existingByKey = new Map<
-      string,
-      {
-        id: string;
-        title: string;
-        subject_name: string;
-        due_date: string;
-        type: string;
-      }
-    >();
-    for (const row of existingSyncRows) {
-      const key = `${row.due_date}::${row.title.trim().toLowerCase()}`;
-      existingByKey.set(key, row);
-    }
-
-    const seenIds = new Set<string>();
-    const updateStmt = db.prepare(
-      "UPDATE tasks SET title = ?, subject_name = ?, type = ?, updated_at = ? WHERE id = ? AND user_id = ? AND source = 'sync'"
-    );
-    const insertStmt = db.prepare(
-      "INSERT INTO tasks (id, user_id, title, subject_name, due_date, type, status, progress, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'da_fare', 0, 'sync', ?, ?)"
-    );
-
-    for (const item of validItems) {
-      const key = `${item.dueDate}::${item.title.toLowerCase()}`;
-      const match = existingByKey.get(key);
-      if (match) {
-        seenIds.add(match.id);
-        updateStmt.run(
-          item.title,
-          item.subjectName,
-          item.type,
-          nowIso,
-          match.id,
-          userId
-        );
-        updated++;
-      } else {
-        const id = crypto.randomUUID();
-        seenIds.add(id);
-        insertStmt.run(
-          id,
-          userId,
-          item.title,
-          item.subjectName,
-          item.dueDate,
-          item.type,
-          nowIso,
-          nowIso
-        );
-        added++;
-      }
-    }
-
-    const deleteStmt = db.prepare(
-      "DELETE FROM tasks WHERE id = ? AND user_id = ? AND source = 'sync'"
-    );
-    for (const row of existingSyncRows) {
-      if (!seenIds.has(row.id)) {
-        deleteStmt.run(row.id, userId);
-        removed++;
-      }
-    }
-
-    db.prepare(
-      "INSERT INTO sync_logs (id, user_id, added, updated, removed, total_received, synced_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-    ).run(
-      crypto.randomUUID(),
-      userId,
-      added,
-      updated,
-      removed,
-      validItems.length,
-      nowIso
-    );
-
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
-
-  return {
-    added,
-    updated,
-    removed,
-    totalReceived: validItems.length,
-  };
 }
 
 function getSubjectsWithTopics(userId: string) {
@@ -301,7 +132,7 @@ function computeStreakDays(dates: string[], todayISO: string): number {
 export function createApiRouter(): express.Router {
   const router = express.Router();
 
-  // Rate limit semplice in memoria per auth/sync: frena tentativi ripetuti
+  // Rate limit semplice in memoria per auth: frena tentativi ripetuti
   // senza introdurre servizi esterni. Finestra 15 minuti per IP+endpoint.
   const attempts = new Map<string, { count: number; resetAt: number }>();
   function rateLimited(req: Request, bucket: string, limit: number): boolean {
@@ -369,7 +200,7 @@ export function createApiRouter(): express.Router {
       const usernameLower = usernameRaw.toLowerCase();
       // Protezione account proprietario: "Ryan" si puo registrare solo con il
       // codice impostato dal proprietario in OWNER_CLAIM_CODE su Render.
-      // Cosi nessuno puo occupare l'account admin/sync prima di Ryan.
+      // Cosi nessuno puo occupare l'account proprietario prima di Ryan.
       if (usernameLower === "ryan") {
         const expected = process.env.OWNER_CLAIM_CODE?.trim() || "";
         const provided =
@@ -943,7 +774,7 @@ export function createApiRouter(): express.Router {
     (req: AuthenticatedRequest, res: Response) => {
       const rows = db
         .prepare(
-          `SELECT id, title, subject_name, due_date, type, status, progress, source, created_at, updated_at
+          `SELECT id, title, subject_name, due_date, type, status, progress, created_at, updated_at
            FROM tasks
            WHERE user_id = ?
            ORDER BY due_date ASC, created_at ASC`
@@ -956,7 +787,6 @@ export function createApiRouter(): express.Router {
         type: "compito" | "verifica";
         status: "da_fare" | "fatto";
         progress: number;
-        source: "sync" | "manuale";
         created_at: string;
         updated_at: string;
       }>;
@@ -970,7 +800,6 @@ export function createApiRouter(): express.Router {
           type: r.type,
           status: r.status,
           progress: r.progress,
-          source: r.source,
           createdAt: r.created_at,
           updatedAt: r.updated_at,
         })),
@@ -1036,7 +865,6 @@ export function createApiRouter(): express.Router {
           type,
           status,
           progress,
-          source: "manuale",
           createdAt: nowIso,
           updatedAt: nowIso,
         },
@@ -1127,189 +955,6 @@ export function createApiRouter(): express.Router {
         return;
       }
       res.json({ ok: true });
-    }
-  );
-
-  // ---------------- SYNC ESTERNA GIORNALIERA 14:00 (SOLO RYAN, VIA TOKEN) ----------------
-
-  /**
-   * Endpoint privato per l'importazione / sincronizzazione automatica alle 14:00.
-   * Si autorizza con Bearer Token o header X-Sync-Token (senza conoscere la password utente).
-   * Isola i dati esclusivamente sull'account proprietario "Ryan" e non restituisce alcun dato sensibile.
-   */
-  router.post("/sync/tasks", (req: Request, res: Response) => {
-    if (rateLimited(req, "sync", 60)) {
-      res.status(429).json({ error: "Troppi tentativi di sincronizzazione." });
-      return;
-    }
-    const authHeader = req.headers.authorization;
-    const xSyncToken = req.headers["x-sync-token"];
-    let rawToken = "";
-    if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
-      rawToken = authHeader.slice(7).trim();
-    } else if (typeof xSyncToken === "string") {
-      rawToken = xSyncToken.trim();
-    }
-
-    if (!rawToken) {
-      res.status(401).json({
-        error: "Token di sincronizzazione mancante. Invia Authorization: Bearer <token>.",
-      });
-      return;
-    }
-
-    const ryanRow = db
-      .prepare(
-        "SELECT id, sync_token_hash FROM users WHERE username_lower = 'ryan'"
-      )
-      .get() as { id: string; sync_token_hash: string | null } | undefined;
-
-    if (!ryanRow) {
-      res.status(404).json({
-        error: "Account proprietario Ryan non ancora registrato.",
-      });
-      return;
-    }
-
-    const providedHash = hashToken(rawToken);
-    const envToken = process.env.SYNC_API_TOKEN?.trim() || "";
-    const envMatches =
-      envToken.length > 0 && safeEqualHex(providedHash, hashToken(envToken));
-    const dbMatches =
-      Boolean(ryanRow.sync_token_hash) &&
-      safeEqualHex(providedHash, ryanRow.sync_token_hash!);
-
-    if (!envMatches && !dbMatches) {
-      res.status(401).json({ error: "Token di sincronizzazione non valido." });
-      return;
-    }
-
-    const rawList = Array.isArray(req.body)
-      ? req.body
-      : Array.isArray(req.body?.tasks)
-      ? req.body.tasks
-      : Array.isArray(req.body?.compiti)
-      ? req.body.compiti
-      : null;
-
-    if (!rawList) {
-      res.status(400).json({
-        error:
-          'Formato JSON non valido. Invia un array JSON o un oggetto { "tasks": [...] }.',
-      });
-      return;
-    }
-
-    try {
-      const result = performBulkTaskSync(
-        ryanRow.id,
-        rawList as IncomingSyncTask[]
-      );
-      res.json({
-        ok: true,
-        ...result,
-        syncedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      res.status(400).json({
-        error:
-          err instanceof Error
-            ? err.message
-            : "Errore nei dati JSON da importare.",
-      });
-    }
-  });
-
-  // ---------------- ADMIN SYNC PAGE (SOLO PROPRIETARIO RYAN) ----------------
-
-  router.get(
-    "/admin/sync-info",
-    requireAuth,
-    requireOwnerRyan,
-    (req: AuthenticatedRequest, res: Response) => {
-      const row = db
-        .prepare("SELECT sync_token_hash FROM users WHERE id = ?")
-        .get(req.user!.id) as { sync_token_hash: string | null } | undefined;
-
-      const logs = db
-        .prepare(
-          "SELECT id, added, updated, removed, total_received, synced_at FROM sync_logs WHERE user_id = ? ORDER BY synced_at DESC LIMIT 15"
-        )
-        .all(req.user!.id) as Array<{
-        id: string;
-        added: number;
-        updated: number;
-        removed: number;
-        total_received: number;
-        synced_at: string;
-      }>;
-
-      res.json({
-        hasToken: Boolean(row?.sync_token_hash),
-        envTokenConfigured: Boolean(process.env.SYNC_API_TOKEN?.trim()),
-        endpointPath: "/api/sync/tasks",
-        logs: logs.map((l) => ({
-          id: l.id,
-          added: l.added,
-          updated: l.updated,
-          removed: l.removed,
-          totalReceived: l.total_received,
-          syncedAt: l.synced_at,
-        })),
-      });
-    }
-  );
-
-  router.post(
-    "/admin/sync-token/rotate",
-    requireAuth,
-    requireOwnerRyan,
-    (req: AuthenticatedRequest, res: Response) => {
-      const rawToken = `pipol_sync_${generateOpaqueToken()}`;
-      const tokenHash = hashToken(rawToken);
-      db.prepare("UPDATE users SET sync_token_hash = ? WHERE id = ?").run(
-        tokenHash,
-        req.user!.id
-      );
-      res.json({ token: rawToken });
-    }
-  );
-
-  router.post(
-    "/admin/sync-test",
-    requireAuth,
-    requireOwnerRyan,
-    (req: AuthenticatedRequest, res: Response) => {
-      const rawList = Array.isArray(req.body)
-        ? req.body
-        : Array.isArray(req.body?.tasks)
-        ? req.body.tasks
-        : Array.isArray(req.body?.compiti)
-        ? req.body.compiti
-        : null;
-
-      if (!rawList) {
-        res.status(400).json({
-          error:
-            'Incolla un array JSON valido oppure { "tasks": [ ... ] }.',
-        });
-        return;
-      }
-
-      try {
-        const result = performBulkTaskSync(
-          req.user!.id,
-          rawList as IncomingSyncTask[]
-        );
-        res.json({ ok: true, ...result });
-      } catch (err) {
-        res.status(400).json({
-          error:
-            err instanceof Error
-              ? err.message
-              : "Errore nei dati JSON da importare.",
-        });
-      }
     }
   );
 
@@ -2195,6 +1840,11 @@ export function createApiRouter(): express.Router {
       res.status(201).json({ ok: true, id });
     }
   );
+
+  // Qualsiasi altra route API non esiste (inclusa la vecchia sync esterna).
+  router.use((_req: Request, res: Response) => {
+    res.status(404).json({ error: "Endpoint non trovato." });
+  });
 
   return router;
 }

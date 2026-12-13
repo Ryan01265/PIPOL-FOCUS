@@ -183,7 +183,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
           <p className="mt-5 text-sm text-slate-500 text-center leading-relaxed">
             I tuoi compiti, materie e voti restano privati nel tuo account e
-            sincronizzati su tutti i tuoi dispositivi.
+            disponibili su tutti i tuoi dispositivi.
           </p>
         </div>
       </div>

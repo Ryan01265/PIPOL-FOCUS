@@ -6,7 +6,7 @@
 
 - **Account personale** con nome utente e password: i dati sono salvati sul server e si ritrovano su più dispositivi, isolati per ogni utente.
 - **Timer Pomodoro** 25/5/15 con le attività di studio del giorno.
-- **Compiti**: unica sezione per materie, argomenti e progresso, più compiti e verifiche con scadenze, stato ed evidenze Oggi/Domani, visibili solo dentro il proprio account e sincronizzabili in privato.
+- **Compiti**: unica sezione per materie, argomenti e progresso, più compiti e verifiche con scadenze, stato ed evidenze Oggi/Domani, visibili solo dentro il proprio account e inseriti/modificati direttamente nell'account.
 - **Planner settimanale** che riusa le materie create in Compiti.
 - **Flashcard** per ripassare gli argomenti dei Compiti.
 - **Verifica**: simulazioni generate dal materiale di studio, con materia selezionata tra quelle create in Compiti, correzione completa e voto in decimi salvato per materia.
@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-Copia `.env.example` in `.env` e imposta le variabili necessarie. In produzione servono `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GEMINI_API_KEY`, `SYNC_API_TOKEN` e `OWNER_CLAIM_CODE`: mai committare segreti reali.
+Copia `.env.example` in `.env` e imposta le variabili necessarie. In produzione servono `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GEMINI_API_KEY` e `OWNER_CLAIM_CODE`: mai committare segreti reali.
 
 ## Deploy
 
