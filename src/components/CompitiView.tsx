@@ -182,7 +182,8 @@ export function CompitiView({ tasks, plannerSessions, exams, onRefresh }: Compit
           </h2>
           <p className="text-base text-slate-600 mt-1">
             Le materie e gli argomenti sono i compiti: una sola lista, con
-            scadenza, progresso e stato. Privati nel tuo account.
+            scadenza, progresso e stato. Privati nel tuo account. I compiti
+            fatti si cancellano automaticamente dopo una settimana.
           </p>
         </div>
         <div

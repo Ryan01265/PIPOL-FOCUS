@@ -3,7 +3,9 @@ import express from "express";
 import type { Request, Response } from "express";
 import {
   applyWeeklyMondayResetIfNeeded,
+  cleanupExpiredCompletedTasks,
   db,
+  deleteTaskForUser,
   getCurrentMondayISO,
   getRomeDateISO,
 } from "./db.ts";
@@ -338,9 +340,10 @@ export function createApiRouter(): express.Router {
             const prog = Math.max(0, Math.min(100,
               Number(t?.progress ?? t?.progresso ?? (t?.completed ? 100 : 0)) || 0));
             db.prepare(
-              "INSERT INTO tasks (id, user_id, title, subject_name, due_date, type, status, progress, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'compito', ?, ?, 'manuale', ?, ?)"
+              "INSERT INTO tasks (id, user_id, title, subject_name, due_date, type, status, progress, source, completed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'compito', ?, ?, 'manuale', ?, ?, ?)"
             ).run(crypto.randomUUID(), userId, title, title, todayISO,
-              prog >= 100 ? "fatto" : "da_fare", prog, nowIso, nowIso);
+              prog >= 100 ? "fatto" : "da_fare", prog,
+              prog >= 100 ? nowIso : null, nowIso, nowIso);
             importedCount++;
           }
         }
@@ -365,7 +368,7 @@ export function createApiRouter(): express.Router {
               ? 100
               : Math.max(0, Math.min(100, Number(t?.progress) || 0));
           db.prepare(
-            "INSERT INTO tasks (id, user_id, title, subject_name, due_date, type, status, progress, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manuale', ?, ?)"
+            "INSERT INTO tasks (id, user_id, title, subject_name, due_date, type, status, progress, source, completed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manuale', ?, ?, ?)"
           ).run(
             crypto.randomUUID(),
             userId,
@@ -375,6 +378,7 @@ export function createApiRouter(): express.Router {
             type,
             status,
             progress,
+            status === "fatto" ? nowIso : null,
             nowIso,
             nowIso
           );
@@ -487,9 +491,10 @@ export function createApiRouter(): express.Router {
     "/tasks",
     requireAuth,
     (req: AuthenticatedRequest, res: Response) => {
+      cleanupExpiredCompletedTasks(req.user!.id);
       const rows = db
         .prepare(
-          `SELECT id, title, subject_name, due_date, type, status, progress, created_at, updated_at
+          `SELECT id, title, subject_name, due_date, type, status, progress, completed_at, created_at, updated_at
            FROM tasks
            WHERE user_id = ?
            ORDER BY due_date ASC, created_at ASC`
@@ -502,6 +507,7 @@ export function createApiRouter(): express.Router {
         type: "compito" | "verifica";
         status: "da_fare" | "fatto";
         progress: number;
+        completed_at: string | null;
         created_at: string;
         updated_at: string;
       }>;
@@ -515,6 +521,7 @@ export function createApiRouter(): express.Router {
           type: r.type,
           status: r.status,
           progress: r.progress,
+          completedAt: r.completed_at,
           createdAt: r.created_at,
           updatedAt: r.updated_at,
         })),
@@ -548,9 +555,10 @@ export function createApiRouter(): express.Router {
 
       const id = crypto.randomUUID();
       const nowIso = new Date().toISOString();
+      const completedAt = status === "fatto" ? nowIso : null;
       db.prepare(
-        `INSERT INTO tasks (id, user_id, title, subject_name, due_date, type, status, progress, source, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manuale', ?, ?)`
+        `INSERT INTO tasks (id, user_id, title, subject_name, due_date, type, status, progress, source, completed_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manuale', ?, ?, ?)`
       ).run(
         id,
         req.user!.id,
@@ -560,6 +568,7 @@ export function createApiRouter(): express.Router {
         type,
         status,
         progress,
+        completedAt,
         nowIso,
         nowIso
       );
@@ -573,6 +582,7 @@ export function createApiRouter(): express.Router {
           type,
           status,
           progress,
+          completedAt,
           createdAt: nowIso,
           updatedAt: nowIso,
         },
@@ -586,7 +596,7 @@ export function createApiRouter(): express.Router {
     (req: AuthenticatedRequest, res: Response) => {
       const existing = db
         .prepare(
-          "SELECT id, title, subject_name, due_date, type, status, progress FROM tasks WHERE id = ? AND user_id = ?"
+          "SELECT id, title, subject_name, due_date, type, status, progress, completed_at FROM tasks WHERE id = ? AND user_id = ?"
         )
         .get(req.params.id, req.user!.id) as
         | {
@@ -597,6 +607,7 @@ export function createApiRouter(): express.Router {
             type: "compito" | "verifica";
             status: "da_fare" | "fatto";
             progress: number;
+            completed_at: string | null;
           }
         | undefined;
 
@@ -630,8 +641,18 @@ export function createApiRouter(): express.Router {
       }
 
       const nowIso = new Date().toISOString();
+      const wasDone = existing.status === "fatto" || existing.progress >= 100;
+      const isDone = status === "fatto" || progress >= 100;
+      // La data di completamento parte solo alla transizione a fatto:
+      // modifiche successive non rimandano la cancellazione dopo 7 giorni.
+      // Se torna da fare, completed_at si azzera.
+      const completedAt = !isDone
+        ? null
+        : wasDone && existing.completed_at
+        ? existing.completed_at
+        : nowIso;
       db.prepare(
-        "UPDATE tasks SET title = ?, subject_name = ?, due_date = ?, type = ?, status = ?, progress = ?, updated_at = ? WHERE id = ? AND user_id = ?"
+        "UPDATE tasks SET title = ?, subject_name = ?, due_date = ?, type = ?, status = ?, progress = ?, completed_at = ?, updated_at = ? WHERE id = ? AND user_id = ?"
       ).run(
         title,
         subjectName,
@@ -639,12 +660,13 @@ export function createApiRouter(): express.Router {
         type,
         status,
         progress,
+        completedAt,
         nowIso,
         req.params.id,
         req.user!.id
       );
 
-      res.json({ ok: true, status, progress });
+      res.json({ ok: true, status, progress, completedAt });
     }
   );
 
@@ -652,10 +674,7 @@ export function createApiRouter(): express.Router {
     "/tasks/:id",
     requireAuth,
     (req: AuthenticatedRequest, res: Response) => {
-      const info = db
-        .prepare("DELETE FROM tasks WHERE id = ? AND user_id = ?")
-        .run(req.params.id, req.user!.id);
-      if (info.changes === 0) {
+      if (!deleteTaskForUser(req.params.id, req.user!.id)) {
         res.status(404).json({ error: "Compito non trovato." });
         return;
       }

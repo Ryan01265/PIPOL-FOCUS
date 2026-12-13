@@ -21,6 +21,7 @@ export interface TaskItem {
   type: "compito" | "verifica";
   status: "da_fare" | "fatto";
   progress: number;
+  completedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

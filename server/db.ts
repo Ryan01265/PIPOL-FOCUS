@@ -155,6 +155,7 @@ db.exec(`
     status TEXT NOT NULL CHECK(status IN ('da_fare', 'fatto')),
     progress INTEGER NOT NULL DEFAULT 0,
     source TEXT NOT NULL CHECK(source IN ('sync', 'manuale')),
+    completed_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -253,6 +254,160 @@ try {
 } catch {
   // Database nuovi senza colonne legacy: nessuna azione necessaria.
 }
+
+// Migrazione compiti completati: completed_at registra quando un compito
+// diventa fatto (stato "fatto" o progresso 100%). Per i compiti gia fatti
+// nei database esistenti usiamo updated_at, l'ultima modifica conosciuta.
+const taskColumns = db.prepare("PRAGMA table_info(tasks)").all() as Array<{
+  name: string;
+}>;
+if (!taskColumns.some((column) => column.name === "completed_at")) {
+  db.exec("ALTER TABLE tasks ADD COLUMN completed_at TEXT");
+}
+db.exec(`
+  UPDATE tasks
+  SET completed_at = updated_at
+  WHERE (status = 'fatto' OR progress >= 100)
+    AND completed_at IS NULL;
+  UPDATE tasks
+  SET completed_at = NULL
+  WHERE status != 'fatto' AND progress < 100
+    AND completed_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_tasks_completed_cleanup
+    ON tasks(status, completed_at);
+`);
+
+export const COMPLETED_TASK_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface TaskReferenceRow {
+  id: string;
+  user_id: string;
+}
+
+/**
+ * Elimina compiti rimuovendo prima i riferimenti tecnici sicuri:
+ * - gli ID nel calendario/planner, cosi non restano sessioni con compiti fantasma;
+ * - eventuali subject_id legacy uguali all'ID compito in flashcard/verifiche.
+ * Flashcard, note, verifiche e voti restano salvati: sono contenuti di studio
+ * indipendenti e conservano il titolo copiato, quindi non vengono cancellati.
+ */
+function deleteTasksWithReferences(rows: TaskReferenceRow[]): number {
+  if (rows.length === 0) return 0;
+
+  const idsByUser = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const ids = idsByUser.get(row.user_id) ?? new Set<string>();
+    ids.add(row.id);
+    idsByUser.set(row.user_id, ids);
+  }
+
+  db.exec("BEGIN");
+  try {
+    for (const [userId, ids] of idsByUser) {
+      const plannerRows = db
+        .prepare(
+          "SELECT id, subject_ids_json FROM planner_sessions WHERE user_id = ?"
+        )
+        .all(userId) as Array<{ id: string; subject_ids_json: string }>;
+
+      for (const session of plannerRows) {
+        let taskIds: unknown;
+        try {
+          taskIds = JSON.parse(session.subject_ids_json || "[]");
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(taskIds)) continue;
+        const filtered = taskIds.filter(
+          (taskId) => typeof taskId !== "string" || !ids.has(taskId)
+        );
+        if (filtered.length !== taskIds.length) {
+          db.prepare(
+            "UPDATE planner_sessions SET subject_ids_json = ? WHERE id = ? AND user_id = ?"
+          ).run(JSON.stringify(filtered), session.id, userId);
+        }
+      }
+
+      for (const taskId of ids) {
+        db.prepare(
+          "UPDATE flashcards SET subject_id = NULL WHERE user_id = ? AND subject_id = ?"
+        ).run(userId, taskId);
+        db.prepare(
+          "UPDATE exams SET subject_id = NULL WHERE user_id = ? AND subject_id = ?"
+        ).run(userId, taskId);
+        db.prepare("DELETE FROM tasks WHERE id = ? AND user_id = ?").run(
+          taskId,
+          userId
+        );
+      }
+    }
+    db.exec("COMMIT");
+    return rows.length;
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+/** Cancellazione manuale di un singolo compito, con riferimenti ripuliti. */
+export function deleteTaskForUser(taskId: string, userId: string): boolean {
+  const row = db
+    .prepare("SELECT id, user_id FROM tasks WHERE id = ? AND user_id = ?")
+    .get(taskId, userId) as TaskReferenceRow | undefined;
+  if (!row) return false;
+  return deleteTasksWithReferences([row]) === 1;
+}
+
+/**
+ * Elimina i compiti completati da piu di 7 giorni. Se userId e presente,
+ * limita la pulizia a quell'account (usato alle richieste Compiti).
+ */
+export function cleanupExpiredCompletedTasks(
+  userId?: string,
+  now: Date = new Date()
+): number {
+  const cutoffIso = new Date(
+    now.getTime() - COMPLETED_TASK_RETENTION_MS
+  ).toISOString();
+  const rows = (
+    userId
+      ? db
+          .prepare(
+            `SELECT id, user_id FROM tasks
+             WHERE user_id = ?
+               AND (status = 'fatto' OR progress >= 100)
+               AND completed_at IS NOT NULL
+               AND completed_at <= ?`
+          )
+          .all(userId, cutoffIso)
+      : db
+          .prepare(
+            `SELECT id, user_id FROM tasks
+             WHERE (status = 'fatto' OR progress >= 100)
+               AND completed_at IS NOT NULL
+               AND completed_at <= ?`
+          )
+          .all(cutoffIso)
+  ) as TaskReferenceRow[];
+
+  return deleteTasksWithReferences(rows);
+}
+
+// Pulizia immediata all'avvio e poi periodica: il database non si intasa
+// anche se nessuno apre la sezione Compiti per giorni.
+try {
+  cleanupExpiredCompletedTasks();
+} catch (err) {
+  console.error("Pulizia compiti completati all'avvio fallita:", err);
+}
+const completedTasksCleanupTimer = setInterval(() => {
+  try {
+    cleanupExpiredCompletedTasks();
+  } catch (err) {
+    console.error("Pulizia periodica compiti completati fallita:", err);
+  }
+}, 60 * 60 * 1000);
+completedTasksCleanupTimer.unref();
 
 /**
  * Calcola la data ISO (YYYY-MM-DD) del lunedì della settimana corrente
