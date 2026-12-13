@@ -175,10 +175,9 @@ export function StatisticheView({ stats, tasks, onRefresh }: StatisticheViewProp
                 className="py-2.5 flex items-center justify-between gap-3 text-base"
               >
                 <div>
-                  <select aria-label="Tipo di sessione registrata" value={s.mode} onChange={async(e)=>{await apiFetch(`/api/study-sessions/${s.id}`,{method:"PATCH",body:JSON.stringify({mode:e.target.value})}); await onRefresh?.();}} className="min-h-[40px] rounded-xl border border-sky-200 bg-sky-50/50 px-2 font-semibold text-slate-900"><option value="pomodoro">Studio</option><option value="pausa_breve">Pausa</option><option value="pausa_lunga">Pausa lunga</option></select>
-                  {s.subjectName && (
-                    <span className="text-slate-600"> · {s.subjectName}</span>
-                  )}
+                  <span className="font-semibold text-slate-900">Studio</span>
+                    <select aria-label="Materia della sessione registrata" value={s.subjectName || ""} onChange={async(e)=>{await apiFetch(`/api/study-sessions/${s.id}`,{method:"PATCH",body:JSON.stringify({subjectName:e.target.value})}); await onRefresh?.();}} className="ml-2 min-h-[40px] max-w-[220px] rounded-xl border border-sky-200 bg-sky-50/50 px-2 font-semibold text-slate-900"><option value="">Studio generale</option>{tasks.map(t=><option key={t.id} value={t.title}>{t.title}</option>)}{s.subjectName && !tasks.some(t=>t.title===s.subjectName) && <option value={s.subjectName}>{s.subjectName}</option>}</select>
+
                   <span className="text-sm text-slate-500 block">
                     {formatItalianDate(s.studyDate)}
                   </span>
