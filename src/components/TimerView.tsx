@@ -221,9 +221,14 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-mono-num text-5xl sm:text-6xl font-semibold text-slate-900 tracking-tight">
-                {formattedTime}
-              </span>
+              {running || secondsLeft !== totalSeconds ? (
+                <span className="font-mono-num text-5xl sm:text-6xl font-semibold text-slate-900 tracking-tight">{formattedTime}</span>
+              ) : (
+                <span className="flex items-center gap-1 font-mono-num text-5xl sm:text-6xl font-semibold text-slate-900 tracking-tight">
+                  <input aria-label={`Durata ${mode === "pomodoro" ? "studio" : "pausa"} in minuti`} type="number" min={1} max={180} step={1} value={durations[mode]} onChange={(e) => changeDuration(Number(e.target.value))} className="w-24 bg-transparent text-center outline-none border-b-2 border-dashed border-sky-300 focus:border-sky-600" />
+                  <span>:00</span>
+                </span>
+              )}
               <span className="mt-2 text-sm sm:text-base font-medium text-slate-600">
                 {MODE_CONFIG[mode].subtitle}
               </span>
@@ -259,6 +264,7 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
                 <span>Pausa</span>
               </button>
             )}
+            {running && mode === "pomodoro" && (
             <button
               type="button"
               onClick={handleSaveNow}
@@ -267,12 +273,9 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
               <Save className="w-5 h-5" aria-hidden="true" />
               <span>Salva sessione ora</span>
             </button>
+            )}
           </div>
 
-          <div className="w-full max-w-md mb-5 flex items-center justify-between gap-3 rounded-2xl bg-sky-50/60 border border-sky-100 px-4 py-3">
-            <label htmlFor="timer-duration" className="text-sm font-semibold text-slate-700">Durata {mode === "pomodoro" ? "studio" : "pausa"} (minuti)</label>
-            <input id="timer-duration" type="number" min={1} max={180} step={1} value={durations[mode]} disabled={running} onChange={(e) => changeDuration(Number(e.target.value))} className="w-24 min-h-[44px] px-3 rounded-xl border border-sky-200 bg-white text-base font-semibold text-slate-900 disabled:opacity-50" />
-          </div>
           <div className="w-full max-w-md">
             <label
               htmlFor="timer-subject"
