@@ -128,16 +128,9 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
             : "Pausa terminata! Sei pronto per ripartire."
         );
 
-        apiFetch("/api/study-sessions", {
-          method: "POST",
-          body: JSON.stringify({
-            mode: completedMode === "pausa" ? "pausa_breve" : "pomodoro",
-            durationMinutes,
-            subjectName: selectedTask,
-          }),
-        })
-          .then(() => onSessionCompleted())
-          .catch(() => {});
+        if (completedMode === "pomodoro") {
+          apiFetch("/api/study-sessions", { method: "POST", body: JSON.stringify({ mode: "pomodoro", durationMinutes, subjectName: selectedTask }) }).then(() => onSessionCompleted()).catch(() => {});
+        }
       }
     }, 250);
 
