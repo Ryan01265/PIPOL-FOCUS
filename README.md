@@ -1,15 +1,15 @@
 # Pipol Focus
 
-**Study with the future.** Pipol Focus è la piattaforma di studio di [Pipol](https://pipoltech.base44.app), pensata per studenti che vogliono organizzare materie, sessioni e verifiche in un unico posto, su telefono, tablet e PC.
+**Study with the future.** Pipol Focus è la piattaforma di studio di [Pipol](https://pipoltech.base44.app), pensata per studenti che vogliono organizzare compiti, sessioni e verifiche in un unico posto, su telefono, tablet e PC.
 
 ## Cosa fa
 
 - **Account personale** con nome utente e password: i dati sono salvati sul server e si ritrovano su più dispositivi, isolati per ogni utente.
 - **Timer Pomodoro** 25/5/15 con le attività di studio del giorno.
-- **Compiti**: unica sezione per materie, argomenti e progresso, più compiti e verifiche con scadenze, stato ed evidenze Oggi/Domani, visibili solo dentro il proprio account e inseriti/modificati direttamente nell'account.
-- **Planner settimanale** che riusa le materie create in Compiti.
-- **Flashcard** per ripassare gli argomenti dei Compiti.
-- **Verifica**: simulazioni generate dal materiale di studio, con materia selezionata tra quelle create in Compiti, correzione completa e voto in decimi salvato per materia.
+- **Compiti**: le materie e gli argomenti sono i compiti. Una sola lista di compiti con titolo, scadenza, tipo compito/verifica, progresso, stato ed evidenze Oggi/Domani/Scaduto, visibili solo dentro il proprio account. Nessuna materia o argomento separato da creare.
+- **Calendario integrato nei Compiti**: niente pagina Settimana separata; dentro Compiti vedi la settimana con scadenze, verifiche evidenziate e sessioni pianificate dagli stessi compiti.
+- **Timer, Flashcard, Verifica, Note e Statistiche** restano collegati agli stessi Compiti: generi flashcard e verifiche selezionando un compito, colleghi note e sessioni, vedi compiti e voti nelle statistiche. Modificare un compito si riflette nelle altre pagine.
+- **Verifica**: simulazioni generate dal materiale di studio, con compito selezionato tra i Compiti (mai dedotto dal prompt), correzione completa e voto in decimi salvato per compito.
 - **Note** rapide e **statistiche** di studio con streak e voti.
 
 ## Tecnologia

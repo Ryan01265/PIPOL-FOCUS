@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { apiFetch, ApiError, formatItalianDate } from "../lib/api";
-import type { ExamItem, Subject } from "../types";
+import type { ExamItem, TaskItem } from "../types";
 
 interface VerificaViewProps {
-  subjects: Subject[];
+  tasks: TaskItem[];
   exams: ExamItem[];
   mondayResetNotice: boolean;
   onGoToCompiti: () => void;
@@ -18,13 +18,13 @@ interface VerificaViewProps {
  * - Pulsante "Elimina" scritto per esteso
  */
 export function VerificaView({
-  subjects,
+  tasks,
   exams,
   mondayResetNotice,
   onGoToCompiti,
   onRefresh,
 }: VerificaViewProps) {
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>("");
+  const [selectedTaskId, setSelectedTaskId] = useState<string>("");
   const [promptText, setPromptText] = useState("");
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,8 +60,8 @@ export function VerificaView({
     e.preventDefault();
     setError(null);
 
-    if (!selectedSubjectId) {
-      setError("Tocca una delle materie create in Compiti prima di continuare.");
+    if (!selectedTaskId) {
+      setError("Tocca uno dei compiti creati in Compiti prima di continuare.");
       return;
     }
     if (promptText.trim().length < 20) {
@@ -76,7 +76,7 @@ export function VerificaView({
       const res = await apiFetch<{ exam: ExamItem }>("/api/exams/generate", {
         method: "POST",
         body: JSON.stringify({
-          subjectId: selectedSubjectId,
+          taskId: selectedTaskId,
           promptText: promptText.trim(),
         }),
       });
@@ -140,16 +140,15 @@ export function VerificaView({
           Verifica
         </h2>
         <p className="text-base text-slate-600 mt-1">
-          Simulazione di verifica dal tuo materiale di studio. Le materie
-          si azzerano ogni lunedì, i voti restano salvati.
+          Simulazione di verifica dal tuo materiale di studio. Seleziona
+          il compito tra i Compiti: i voti restano salvati.
         </p>
       </div>
 
       {mondayResetNotice && (
         <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-base font-medium text-sky-900">
-          Azzeramento settimanale eseguito: il progresso settimanale delle
-          materie riparte da zero, mentre tutti i voti delle verifiche sono
-          rimasti salvati.
+          Nuova settimana: i compiti e i voti delle verifiche restano
+          salvati nel tuo account.
         </div>
       )}
 
@@ -350,14 +349,14 @@ export function VerificaView({
               Prepara una nuova verifica
             </h3>
 
-            {subjects.length === 0 ? (
+            {tasks.length === 0 ? (
               <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-6 space-y-4">
                 <p className="text-base font-semibold text-slate-900">
-                  Non hai ancora nessuna materia in Compiti.
+                  Non hai ancora nessun compito in Compiti.
                 </p>
                 <p className="text-base text-slate-700">
-                  Per preparare una verifica, crea prima almeno una materia
-                  nella sezione Compiti, poi torna qui per selezionarla.
+                  Per preparare una verifica, crea prima almeno un compito
+                  nella sezione Compiti, poi torna qui per selezionarlo.
                 </p>
                 <button
                   type="button"
@@ -371,23 +370,23 @@ export function VerificaView({
               <form onSubmit={handleGenerateExam} className="space-y-5">
                 <div>
                   <p className="text-base font-semibold text-slate-800 mb-3">
-                    1. Tocca la materia della verifica
+                    1. Tocca il compito della verifica, selezionandolo tra i Compiti
                   </p>
                   <div className="flex flex-wrap gap-2.5">
-                    {subjects.map((subject) => {
-                      const selected = selectedSubjectId === subject.id;
+                    {tasks.map((task) => {
+                      const selected = selectedTaskId === task.id;
                       return (
                         <button
-                          key={subject.id}
+                          key={task.id}
                           type="button"
-                          onClick={() => setSelectedSubjectId(subject.id)}
+                          onClick={() => setSelectedTaskId(task.id)}
                           className={`min-h-[46px] px-5 py-2.5 rounded-xl border text-base font-semibold transition-colors cursor-pointer ${
                             selected
                               ? "bg-sky-600 border-sky-600 text-white"
                               : "bg-sky-50/60 border-sky-200 text-slate-900 hover:bg-sky-100"
                           }`}
                         >
-                          {subject.name}
+                          {task.title}
                         </button>
                       );
                     })}

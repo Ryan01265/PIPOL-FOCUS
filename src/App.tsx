@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
-  CalendarDays,
   CheckSquare,
   Clock,
   FileCheck2,
@@ -14,7 +13,6 @@ import {
 import { AuthScreen } from "./components/AuthScreen";
 import { TimerView } from "./components/TimerView";
 import { CompitiView } from "./components/CompitiView";
-import { SettimanaView } from "./components/SettimanaView";
 import { FlashcardView } from "./components/FlashcardView";
 import { VerificaView } from "./components/VerificaView";
 import { NoteView } from "./components/NoteView";
@@ -28,7 +26,6 @@ import type {
   NoteItem,
   PlannerSession,
   StatsData,
-  Subject,
   TaskItem,
   UserProfile,
 } from "./types";
@@ -40,7 +37,6 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: "timer", label: "Timer", icon: Clock },
   { id: "compiti", label: "Compiti", icon: CheckSquare },
-  { id: "settimana", label: "Settimana", icon: CalendarDays },
   { id: "flashcard", label: "Flashcard", icon: Layers },
   { id: "verifica", label: "Verifica", icon: FileCheck2 },
   { id: "note", label: "Note", icon: NotebookPen },
@@ -50,8 +46,8 @@ const NAV_ITEMS: Array<{
 const MOBILE_PRIMARY_TABS: NavSection[] = [
   "timer",
   "compiti",
-  "settimana",
   "verifica",
+  "flashcard",
 ];
 
 export default function App() {
@@ -62,7 +58,6 @@ export default function App() {
   const [mondayResetNotice, setMondayResetNotice] = useState(false);
   const [migrationBanner, setMigrationBanner] = useState<string | null>(null);
 
-  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [plannerSessions, setPlannerSessions] = useState<PlannerSession[]>([]);
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
@@ -72,7 +67,6 @@ export default function App() {
 
   const loadAllUserData = useCallback(async () => {
     const [
-      subjRes,
       taskRes,
       planRes,
       fcRes,
@@ -80,9 +74,6 @@ export default function App() {
       noteRes,
       statsRes,
     ] = await Promise.all([
-      apiFetch<{ subjects: Subject[]; mondayResetOccurred?: boolean }>(
-        "/api/subjects"
-      ),
       apiFetch<{ tasks: TaskItem[] }>("/api/tasks"),
       apiFetch<{ sessions: PlannerSession[] }>("/api/planner"),
       apiFetch<{ flashcards: Flashcard[] }>("/api/flashcards"),
@@ -93,7 +84,6 @@ export default function App() {
       apiFetch<StatsData>("/api/stats"),
     ]);
 
-    setSubjects(subjRes.subjects);
     setTasks(taskRes.tasks);
     setPlannerSessions(planRes.sessions);
     setFlashcards(fcRes.flashcards);
@@ -101,7 +91,7 @@ export default function App() {
     setNotes(noteRes.notes);
     setStats(statsRes);
 
-    if (subjRes.mondayResetOccurred || examRes.mondayResetOccurred) {
+    if (examRes.mondayResetOccurred) {
       setMondayResetNotice(true);
     }
   }, []);
@@ -155,7 +145,6 @@ export default function App() {
   async function handleLogout() {
     await apiFetch("/api/auth/logout", { method: "POST" });
     setUser(null);
-    setSubjects([]);
     setTasks([]);
     setPlannerSessions([]);
     setFlashcards([]);
@@ -288,7 +277,7 @@ export default function App() {
 
           {activeSection === "timer" && (
             <TimerView
-              subjects={subjects}
+              tasks={tasks}
               plannerSessions={plannerSessions}
               onTogglePlannerSession={handleTogglePlannerSession}
               onSessionCompleted={loadAllUserData}
@@ -298,25 +287,17 @@ export default function App() {
           {activeSection === "compiti" && (
             <CompitiView
               tasks={tasks}
-              subjects={subjects}
+              plannerSessions={plannerSessions}
+              exams={exams}
               mondayResetNotice={mondayResetNotice}
               onRefresh={loadAllUserData}
             />
           )}
 
-          {activeSection === "settimana" && (
-            <SettimanaView
-              subjects={subjects}
-              plannerSessions={plannerSessions}
-              exams={exams}
-              tasks={tasks}
-              onRefresh={loadAllUserData}
-            />
-          )}
 
           {activeSection === "flashcard" && (
             <FlashcardView
-              subjects={subjects}
+              tasks={tasks}
               flashcards={flashcards}
               onRefresh={loadAllUserData}
             />
@@ -324,7 +305,7 @@ export default function App() {
 
           {activeSection === "verifica" && (
             <VerificaView
-              subjects={subjects}
+              tasks={tasks}
               exams={exams}
               mondayResetNotice={mondayResetNotice}
               onGoToCompiti={() => selectSection("compiti")}
@@ -335,12 +316,12 @@ export default function App() {
           {activeSection === "note" && (
             <NoteView
               notes={notes}
-              subjects={subjects}
+              tasks={tasks}
               onRefresh={loadAllUserData}
             />
           )}
 
-          {activeSection === "statistiche" && <StatisticheView stats={stats} />}
+          {activeSection === "statistiche" && <StatisticheView stats={stats} tasks={tasks} />}
 
         </div>
       </main>

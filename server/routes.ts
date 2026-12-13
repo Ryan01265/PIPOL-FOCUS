@@ -40,68 +40,6 @@ function normalizeDueDate(raw: unknown): string | null {
   return null;
 }
 
-function getSubjectsWithTopics(userId: string) {
-  const subjects = db
-    .prepare(
-      "SELECT id, name, created_at FROM subjects WHERE user_id = ? ORDER BY created_at ASC"
-    )
-    .all(userId) as Array<{ id: string; name: string; created_at: string }>;
-
-  const topics = db
-    .prepare(
-      "SELECT id, subject_id, title, progress, completed, position, created_at FROM topics WHERE user_id = ? ORDER BY position ASC, created_at ASC"
-    )
-    .all(userId) as Array<{
-    id: string;
-    subject_id: string;
-    title: string;
-    progress: number;
-    completed: number;
-    position: number;
-    created_at: string;
-  }>;
-
-  const topicsBySubject = new Map<
-    string,
-    Array<{
-      id: string;
-      subjectId: string;
-      title: string;
-      progress: number;
-      completed: boolean;
-      position: number;
-    }>
-  >();
-
-  for (const t of topics) {
-    const arr = topicsBySubject.get(t.subject_id) ?? [];
-    arr.push({
-      id: t.id,
-      subjectId: t.subject_id,
-      title: t.title,
-      progress: t.progress,
-      completed: t.completed === 1,
-      position: t.position,
-    });
-    topicsBySubject.set(t.subject_id, arr);
-  }
-
-  return subjects.map((s) => {
-    const list = topicsBySubject.get(s.id) ?? [];
-    const avgProgress =
-      list.length > 0
-        ? Math.round(list.reduce((acc, t) => acc + t.progress, 0) / list.length)
-        : 0;
-    return {
-      id: s.id,
-      name: s.name,
-      progress: avgProgress,
-      topics: list,
-      createdAt: s.created_at,
-    };
-  });
-}
-
 function computeStreakDays(dates: string[], todayISO: string): number {
   if (dates.length === 0) return 0;
   const uniqueDesc = Array.from(new Set(dates)).sort().reverse();
@@ -381,69 +319,28 @@ export function createApiRouter(): express.Router {
 
       db.exec("BEGIN");
       try {
-        // 1. Materie e argomenti (sezione Compiti)
-        const subjectNameToId = new Map<string, string>();
-        const existingSubjs = db
-          .prepare("SELECT id, name FROM subjects WHERE user_id = ?")
-          .all(userId) as Array<{ id: string; name: string }>;
-        for (const s of existingSubjs) {
-          subjectNameToId.set(s.name.trim().toLowerCase(), s.id);
-        }
-
+        // 1. Vecchie materie/argomenti importati: diventano compiti,
+        // perché le materie e gli argomenti sono i compiti.
         for (const s of subjectsIn) {
           const name =
-            typeof s?.name === "string"
-              ? s.name.trim()
-              : typeof s?.nome === "string"
-              ? s.nome.trim()
-              : "";
+            typeof s?.name === "string" ? s.name.trim() :
+            typeof s?.nome === "string" ? s.nome.trim() : "";
           if (!name) continue;
-          let subjId = subjectNameToId.get(name.toLowerCase());
-          if (!subjId) {
-            subjId = crypto.randomUUID();
+          const topicsList = Array.isArray(s?.topics) ? s.topics :
+            Array.isArray(s?.argomenti) ? s.argomenti : [];
+          const items = topicsList.length > 0 ? topicsList : [null];
+          for (const t of items) {
+            const tTitle = t === null ? "" :
+              typeof t === "string" ? t.trim() :
+              typeof t?.title === "string" ? t.title.trim() :
+              typeof t?.titolo === "string" ? t.titolo.trim() : "";
+            const title = tTitle ? `${name}: ${tTitle}` : name;
+            const prog = Math.max(0, Math.min(100,
+              Number(t?.progress ?? t?.progresso ?? (t?.completed ? 100 : 0)) || 0));
             db.prepare(
-              "INSERT INTO subjects (id, user_id, name, created_at) VALUES (?, ?, ?, ?)"
-            ).run(subjId, userId, name, nowIso);
-            subjectNameToId.set(name.toLowerCase(), subjId);
-            importedCount++;
-          }
-          const topicsList = Array.isArray(s?.topics)
-            ? s.topics
-            : Array.isArray(s?.argomenti)
-            ? s.argomenti
-            : [];
-          for (let idx = 0; idx < topicsList.length; idx++) {
-            const t = topicsList[idx];
-            const tTitle =
-              typeof t === "string"
-                ? t.trim()
-                : typeof t?.title === "string"
-                ? t.title.trim()
-                : typeof t?.titolo === "string"
-                ? t.titolo.trim()
-                : "";
-            if (!tTitle) continue;
-            const prog = Math.max(
-              0,
-              Math.min(
-                100,
-                Number(t?.progress ?? t?.progresso ?? (t?.completed ? 100 : 0)) ||
-                  0
-              )
-            );
-            const comp = prog >= 100 || Boolean(t?.completed) ? 1 : 0;
-            db.prepare(
-              "INSERT INTO topics (id, user_id, subject_id, title, progress, completed, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-            ).run(
-              crypto.randomUUID(),
-              userId,
-              subjId,
-              tTitle,
-              prog,
-              comp,
-              idx,
-              nowIso
-            );
+              "INSERT INTO tasks (id, user_id, title, subject_name, due_date, type, status, progress, source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'compito', ?, ?, 'manuale', ?, ?)"
+            ).run(crypto.randomUUID(), userId, title, title, todayISO,
+              prog >= 100 ? "fatto" : "da_fare", prog, nowIso, nowIso);
             importedCount++;
           }
         }
@@ -452,9 +349,7 @@ export function createApiRouter(): express.Router {
         for (const t of tasksIn) {
           const title = String(t?.title ?? t?.titolo ?? "").trim();
           if (!title) continue;
-          const subjectName = String(
-            t?.subjectName ?? t?.subject ?? t?.materia ?? "Generale"
-          ).trim();
+          const subjectName = title;
           const dueDate =
             normalizeDueDate(t?.dueDate ?? t?.scadenza) ?? todayISO;
           const type =
@@ -518,7 +413,7 @@ export function createApiRouter(): express.Router {
           ).run(
             crypto.randomUUID(),
             userId,
-            subjectNameToId.get(subjName.toLowerCase()) ?? null,
+            null,
             subjName,
             String(f?.topicTitle ?? f?.argomento ?? "").trim(),
             front,
@@ -586,186 +481,6 @@ export function createApiRouter(): express.Router {
     }
   );
 
-  // ---------------- COMPITI: MATERIE E ARGOMENTI ----------------
-
-  router.get(
-    "/subjects",
-    requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
-      const mondayResetOccurred = applyWeeklyMondayResetIfNeeded(req.user!.id);
-      const subjects = getSubjectsWithTopics(req.user!.id);
-      res.json({ subjects, mondayResetOccurred });
-    }
-  );
-
-  router.post(
-    "/subjects",
-    requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
-      const name =
-        typeof req.body?.name === "string" ? req.body.name.trim() : "";
-      if (!name) {
-        res.status(400).json({ error: "Inserisci il nome della materia." });
-        return;
-      }
-      const id = crypto.randomUUID();
-      const nowIso = new Date().toISOString();
-      db.prepare(
-        "INSERT INTO subjects (id, user_id, name, created_at) VALUES (?, ?, ?, ?)"
-      ).run(id, req.user!.id, name, nowIso);
-
-      res.status(201).json({
-        subject: { id, name, progress: 0, topics: [], createdAt: nowIso },
-      });
-    }
-  );
-
-  router.patch(
-    "/subjects/:id",
-    requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
-      const name =
-        typeof req.body?.name === "string" ? req.body.name.trim() : "";
-      if (!name) {
-        res.status(400).json({ error: "Il nome della materia non può essere vuoto." });
-        return;
-      }
-      const info = db
-        .prepare("UPDATE subjects SET name = ? WHERE id = ? AND user_id = ?")
-        .run(name, req.params.id, req.user!.id);
-      if (info.changes === 0) {
-        res.status(404).json({ error: "Materia non trovata." });
-        return;
-      }
-      res.json({ ok: true });
-    }
-  );
-
-  router.delete(
-    "/subjects/:id",
-    requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
-      const info = db
-        .prepare("DELETE FROM subjects WHERE id = ? AND user_id = ?")
-        .run(req.params.id, req.user!.id);
-      if (info.changes === 0) {
-        res.status(404).json({ error: "Materia non trovata." });
-        return;
-      }
-      res.json({ ok: true });
-    }
-  );
-
-  router.post(
-    "/subjects/:id/topics",
-    requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
-      const subj = db
-        .prepare("SELECT id FROM subjects WHERE id = ? AND user_id = ?")
-        .get(req.params.id, req.user!.id);
-      if (!subj) {
-        res.status(404).json({ error: "Materia non trovata." });
-        return;
-      }
-      const title =
-        typeof req.body?.title === "string" ? req.body.title.trim() : "";
-      if (!title) {
-        res.status(400).json({ error: "Inserisci il titolo dell'argomento." });
-        return;
-      }
-      const countRow = db
-        .prepare(
-          "SELECT COUNT(*) as cnt FROM topics WHERE subject_id = ? AND user_id = ?"
-        )
-        .get(req.params.id, req.user!.id) as { cnt: number };
-
-      const id = crypto.randomUUID();
-      const progress = Math.max(
-        0,
-        Math.min(100, Number(req.body?.progress) || 0)
-      );
-      const completed = progress >= 100 ? 1 : 0;
-      db.prepare(
-        "INSERT INTO topics (id, user_id, subject_id, title, progress, completed, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-      ).run(
-        id,
-        req.user!.id,
-        req.params.id,
-        title,
-        progress,
-        completed,
-        countRow.cnt,
-        new Date().toISOString()
-      );
-
-      res.status(201).json({
-        topic: {
-          id,
-          subjectId: req.params.id,
-          title,
-          progress,
-          completed: completed === 1,
-          position: countRow.cnt,
-        },
-      });
-    }
-  );
-
-  router.patch(
-    "/topics/:id",
-    requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
-      const existing = db
-        .prepare(
-          "SELECT id, title, progress, completed FROM topics WHERE id = ? AND user_id = ?"
-        )
-        .get(req.params.id, req.user!.id) as
-        | { id: string; title: string; progress: number; completed: number }
-        | undefined;
-      if (!existing) {
-        res.status(404).json({ error: "Argomento non trovato." });
-        return;
-      }
-
-      const title =
-        typeof req.body?.title === "string" && req.body.title.trim() !== ""
-          ? req.body.title.trim()
-          : existing.title;
-
-      let progress = existing.progress;
-      let completed = existing.completed;
-
-      if (typeof req.body?.progress === "number") {
-        progress = Math.max(0, Math.min(100, Math.round(req.body.progress)));
-        completed = progress >= 100 ? 1 : 0;
-      } else if (typeof req.body?.completed === "boolean") {
-        completed = req.body.completed ? 1 : 0;
-        progress = req.body.completed ? 100 : 0;
-      }
-
-      db.prepare(
-        "UPDATE topics SET title = ?, progress = ?, completed = ? WHERE id = ? AND user_id = ?"
-      ).run(title, progress, completed, req.params.id, req.user!.id);
-
-      res.json({ ok: true, progress, completed: completed === 1, title });
-    }
-  );
-
-  router.delete(
-    "/topics/:id",
-    requireAuth,
-    (req: AuthenticatedRequest, res: Response) => {
-      const info = db
-        .prepare("DELETE FROM topics WHERE id = ? AND user_id = ?")
-        .run(req.params.id, req.user!.id);
-      if (info.changes === 0) {
-        res.status(404).json({ error: "Argomento non trovato." });
-        return;
-      }
-      res.json({ ok: true });
-    }
-  );
-
   // ---------------- COMPITI ----------------
 
   router.get(
@@ -813,10 +528,7 @@ export function createApiRouter(): express.Router {
     (req: AuthenticatedRequest, res: Response) => {
       const title =
         typeof req.body?.title === "string" ? req.body.title.trim() : "";
-      const subjectName =
-        typeof req.body?.subjectName === "string"
-          ? req.body.subjectName.trim()
-          : "";
+      const subjectName = title;
       const dueDate = normalizeDueDate(req.body?.dueDate);
       const type = req.body?.type === "verifica" ? "verifica" : "compito";
       const progress = Math.max(
@@ -827,10 +539,6 @@ export function createApiRouter(): express.Router {
 
       if (!title) {
         res.status(400).json({ error: "Inserisci il titolo del compito." });
-        return;
-      }
-      if (!subjectName) {
-        res.status(400).json({ error: "Inserisci la materia." });
         return;
       }
       if (!dueDate) {
@@ -901,10 +609,7 @@ export function createApiRouter(): express.Router {
         typeof req.body?.title === "string" && req.body.title.trim()
           ? req.body.title.trim()
           : existing.title;
-      const subjectName =
-        typeof req.body?.subjectName === "string" && req.body.subjectName.trim()
-          ? req.body.subjectName.trim()
-          : existing.subject_name;
+      const subjectName = title;
       const dueDate = normalizeDueDate(req.body?.dueDate) ?? existing.due_date;
       const type =
         req.body?.type === "verifica"
@@ -984,8 +689,7 @@ export function createApiRouter(): express.Router {
           id: r.id,
           sessionDate: r.session_date,
           title: r.title,
-          subjectIds: JSON.parse(r.subject_ids_json || "[]") as string[],
-          topicIds: JSON.parse(r.topic_ids_json || "[]") as string[],
+          taskIds: JSON.parse(r.subject_ids_json || "[]") as string[],
           durationMinutes: r.duration_minutes,
           completed: r.completed === 1,
           createdAt: r.created_at,
@@ -1001,11 +705,10 @@ export function createApiRouter(): express.Router {
       const sessionDate = normalizeDueDate(req.body?.sessionDate);
       const title =
         typeof req.body?.title === "string" ? req.body.title.trim() : "";
-      const subjectIds = Array.isArray(req.body?.subjectIds)
+      const taskIds = Array.isArray(req.body?.taskIds)
+        ? req.body.taskIds.map(String)
+        : Array.isArray(req.body?.subjectIds)
         ? req.body.subjectIds.map(String)
-        : [];
-      const topicIds = Array.isArray(req.body?.topicIds)
-        ? req.body.topicIds.map(String)
         : [];
       const durationMinutes = Math.max(
         5,
@@ -1016,9 +719,9 @@ export function createApiRouter(): express.Router {
         res.status(400).json({ error: "Scegli una data valida per la sessione." });
         return;
       }
-      if (!title && subjectIds.length === 0) {
+      if (!title && taskIds.length === 0) {
         res.status(400).json({
-          error: "Inserisci un'attività o seleziona almeno una materia.",
+          error: "Inserisci un'attività o seleziona almeno un compito.",
         });
         return;
       }
@@ -1034,8 +737,8 @@ export function createApiRouter(): express.Router {
         req.user!.id,
         sessionDate,
         finalTitle,
-        JSON.stringify(subjectIds),
-        JSON.stringify(topicIds),
+        JSON.stringify(taskIds),
+        JSON.stringify([]),
         durationMinutes,
         nowIso
       );
@@ -1045,8 +748,7 @@ export function createApiRouter(): express.Router {
           id,
           sessionDate,
           title: finalTitle,
-          subjectIds,
-          topicIds,
+          taskIds,
           durationMinutes,
           completed: false,
           createdAt: nowIso,
@@ -1144,10 +846,11 @@ export function createApiRouter(): express.Router {
     "/flashcards",
     requireAuth,
     (req: AuthenticatedRequest, res: Response) => {
-      const subjectId =
-        typeof req.body?.subjectId === "string" && req.body.subjectId.trim()
-          ? req.body.subjectId.trim()
+      const taskId =
+        typeof req.body?.taskId === "string" && req.body.taskId.trim()
+          ? req.body.taskId.trim()
           : null;
+      const subjectId: string | null = null;
       let subjectName =
         typeof req.body?.subjectName === "string"
           ? req.body.subjectName.trim()
@@ -1161,11 +864,11 @@ export function createApiRouter(): express.Router {
       const back =
         typeof req.body?.back === "string" ? req.body.back.trim() : "";
 
-      if (subjectId) {
-        const subj = db
-          .prepare("SELECT name FROM subjects WHERE id = ? AND user_id = ?")
-          .get(subjectId, req.user!.id) as { name: string } | undefined;
-        if (subj) subjectName = subj.name;
+      if (taskId) {
+        const task = db
+          .prepare("SELECT title FROM tasks WHERE id = ? AND user_id = ?")
+          .get(taskId, req.user!.id) as { title: string } | undefined;
+        if (task) subjectName = task.title;
       }
 
       if (!subjectName) subjectName = "Generale";
@@ -1213,10 +916,8 @@ export function createApiRouter(): express.Router {
     requireAuth,
     async (req: AuthenticatedRequest, res: Response) => {
       try {
-        const subjectId =
-          typeof req.body?.subjectId === "string"
-            ? req.body.subjectId.trim()
-            : "";
+        const taskId =
+          typeof req.body?.taskId === "string" ? req.body.taskId.trim() : "";
         const topicTitle =
           typeof req.body?.topicTitle === "string"
             ? req.body.topicTitle.trim()
@@ -1226,28 +927,20 @@ export function createApiRouter(): express.Router {
             ? req.body.material.trim()
             : "";
 
-        const subj = db
-          .prepare("SELECT id, name FROM subjects WHERE id = ? AND user_id = ?")
-          .get(subjectId, req.user!.id) as
-          | { id: string; name: string }
+        const task = db
+          .prepare("SELECT id, title FROM tasks WHERE id = ? AND user_id = ?")
+          .get(taskId, req.user!.id) as
+          | { id: string; title: string }
           | undefined;
-
-        if (!subj) {
+        if (!task) {
           res.status(400).json({
-            error: "Seleziona prima una materia dai tuoi Compiti.",
+            error: "Seleziona prima un compito dai tuoi Compiti.",
           });
           return;
         }
-        if (!topicTitle && !material) {
-          res.status(400).json({
-            error: "Seleziona un argomento o scrivi del testo da cui generare le flashcard.",
-          });
-          return;
-        }
-
         const generated = await generateFlashcardsWithGemini({
-          subjectName: subj.name,
-          topicTitle: topicTitle || subj.name,
+          subjectName: task.title,
+          topicTitle: topicTitle || task.title,
           material,
         });
 
@@ -1263,8 +956,8 @@ export function createApiRouter(): express.Router {
             stmt.run(
               id,
               req.user!.id,
-              subj.id,
-              subj.name,
+              null,
+              task.title,
               topicTitle,
               card.front,
               card.back,
@@ -1272,8 +965,8 @@ export function createApiRouter(): express.Router {
             );
             created.push({
               id,
-              subjectId: subj.id,
-              subjectName: subj.name,
+              subjectId: null,
+              subjectName: task.title,
               topicTitle,
               front: card.front,
               back: card.back,
@@ -1400,30 +1093,27 @@ export function createApiRouter(): express.Router {
     requireAuth,
     async (req: AuthenticatedRequest, res: Response) => {
       try {
-        const subjectId =
-          typeof req.body?.subjectId === "string"
-            ? req.body.subjectId.trim()
-            : "";
+        const taskId =
+          typeof req.body?.taskId === "string" ? req.body.taskId.trim() : "";
         const promptText =
           typeof req.body?.promptText === "string"
             ? req.body.promptText.trim()
             : "";
 
-        if (!subjectId) {
+        if (!taskId) {
           res.status(400).json({
-            error: "Seleziona una materia toccando una delle materie create in Compiti.",
+            error: "Seleziona un compito toccando uno dei compiti creati in Compiti.",
           });
           return;
         }
-        const subj = db
-          .prepare("SELECT id, name FROM subjects WHERE id = ? AND user_id = ?")
-          .get(subjectId, req.user!.id) as
-          | { id: string; name: string }
+        const task = db
+          .prepare("SELECT id, title FROM tasks WHERE id = ? AND user_id = ?")
+          .get(taskId, req.user!.id) as
+          | { id: string; title: string }
           | undefined;
-
-        if (!subj) {
+        if (!task) {
           res.status(400).json({
-            error: "Materia non trovata nei tuoi Compiti.",
+            error: "Compito non trovato nei tuoi Compiti.",
           });
           return;
         }
@@ -1436,7 +1126,7 @@ export function createApiRouter(): express.Router {
         }
 
         const generated = await generateExamFromPrompt({
-          subjectName: subj.name,
+          subjectName: task.title,
           promptText,
           todayISO: getRomeDateISO(),
         });
@@ -1451,8 +1141,8 @@ export function createApiRouter(): express.Router {
         ).run(
           id,
           req.user!.id,
-          subj.id,
-          subj.name,
+          null,
+          task.title,
           generated.examDate,
           generated.topic,
           generated.formatDesc,
@@ -1465,8 +1155,8 @@ export function createApiRouter(): express.Router {
         res.status(201).json({
           exam: {
             id,
-            subjectId: subj.id,
-            subjectName: subj.name,
+            subjectId: null,
+            subjectName: task.title,
             examDate: generated.examDate,
             topic: generated.topic,
             formatDesc: generated.formatDesc,
@@ -1741,7 +1431,7 @@ export function createApiRouter(): express.Router {
         getRomeDateISO()
       );
 
-      // Voti delle simulazioni per materia (sempre salvati)
+      // Voti delle simulazioni per compito (sempre salvati)
       const gradeRows = db
         .prepare(
           "SELECT id, subject_name, topic, exam_date, score_tenths, completed_at FROM exams WHERE user_id = ? AND status = 'completata' AND score_tenths IS NOT NULL ORDER BY completed_at DESC"

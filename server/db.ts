@@ -282,43 +282,20 @@ export function getCurrentMondayISO(date: Date = new Date()): string {
 }
 
 /**
- * Azzeramento settimanale automatico ogni lunedì:
- * azzera il progresso settimanale degli argomenti delle materie (topics.progress = 0, completed = 0),
- * lasciando sempre salvati i voti delle verifiche in `exams` e le materie create in Compiti.
+ * Nuova settimana: i compiti (materie e argomenti) e i voti restano
+ * salvati; nessun azzeramento dei compiti con scadenza.
  */
 export function applyWeeklyMondayResetIfNeeded(userId: string): boolean {
   const currentMonday = getCurrentMondayISO();
   const row = db
     .prepare("SELECT last_monday_reset FROM users WHERE id = ?")
     .get(userId) as { last_monday_reset: string | null } | undefined;
-
   if (!row) return false;
-
-  if (!row.last_monday_reset) {
+  if (!row.last_monday_reset || row.last_monday_reset < currentMonday) {
     db.prepare("UPDATE users SET last_monday_reset = ? WHERE id = ?").run(
       currentMonday,
       userId
     );
-    return false;
   }
-
-  if (row.last_monday_reset < currentMonday) {
-    db.exec("BEGIN");
-    try {
-      db.prepare(
-        "UPDATE topics SET progress = 0, completed = 0 WHERE user_id = ?"
-      ).run(userId);
-      db.prepare("UPDATE users SET last_monday_reset = ? WHERE id = ?").run(
-        currentMonday,
-        userId
-      );
-      db.exec("COMMIT");
-      return true;
-    } catch (err) {
-      db.exec("ROLLBACK");
-      throw err;
-    }
-  }
-
   return false;
 }

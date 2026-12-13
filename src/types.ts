@@ -1,7 +1,6 @@
 export type NavSection =
   | "timer"
   | "compiti"
-  | "settimana"
   | "flashcard"
   | "verifica"
   | "note"
@@ -12,23 +11,6 @@ export interface UserProfile {
   username: string;
   isOwner: boolean;
   legacyImported: boolean;
-}
-
-export interface Topic {
-  id: string;
-  subjectId: string;
-  title: string;
-  progress: number;
-  completed: boolean;
-  position: number;
-}
-
-export interface Subject {
-  id: string;
-  name: string;
-  progress: number;
-  topics: Topic[];
-  createdAt: string;
 }
 
 export interface TaskItem {
@@ -47,8 +29,7 @@ export interface PlannerSession {
   id: string;
   sessionDate: string;
   title: string;
-  subjectIds: string[];
-  topicIds: string[];
+  taskIds: string[];
   durationMinutes: number;
   completed: boolean;
   createdAt: string;

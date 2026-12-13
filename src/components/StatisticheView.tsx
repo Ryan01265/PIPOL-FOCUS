@@ -1,11 +1,12 @@
 import { formatItalianDate } from "../lib/api";
-import type { StatsData } from "../types";
+import type { StatsData, TaskItem } from "../types";
 
 interface StatisticheViewProps {
   stats: StatsData | null;
+  tasks: TaskItem[];
 }
 
-export function StatisticheView({ stats }: StatisticheViewProps) {
+export function StatisticheView({ stats, tasks }: StatisticheViewProps) {
   if (!stats) {
     return (
       <div className="bg-white rounded-3xl border border-sky-100 p-8 text-base text-slate-600">
@@ -58,15 +59,31 @@ export function StatisticheView({ stats }: StatisticheViewProps) {
         </div>
       </div>
 
+      <section className="bg-white rounded-3xl border border-sky-100 p-6 space-y-3">
+        <h3 className="text-xl font-bold text-slate-900">Compiti</h3>
+        <p className="text-base text-slate-600">
+          {tasks.filter((t) => t.status === "fatto").length} fatti su {tasks.length} ·{" "}
+          {tasks.filter((t) => t.type === "verifica" && t.status !== "fatto").length} verifiche da fare
+        </p>
+        {tasks.length > 0 && (
+          <ul className="divide-y divide-sky-100">
+            {[...tasks].sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,8).map((t)=>(
+              <li key={t.id} className="py-2 flex justify-between gap-3 text-base">
+                <span className={t.status==="fatto"?"line-through text-slate-400":"font-semibold text-slate-900"}>{t.title}</span>
+                <span className="text-slate-600 shrink-0">{t.progress}% · {formatItalianDate(t.dueDate)}</span>
+              </li>))}
+          </ul>
+        )}
+      </section>
+
       <section className="bg-white rounded-3xl border border-sky-100 p-6 space-y-4">
         <h3 className="text-xl font-bold text-slate-900">
-          Voti delle simulazioni per materia
+          Compiti e voti delle simulazioni
         </h3>
         {stats.subjectGrades.length === 0 ? (
           <p className="text-base text-slate-600">
             Nessuna simulazione completata finora. I voti in decimi salvati
-            nelle verifiche appariranno qui e resteranno conservati anche dopo il
-            reset settimanale del lunedì.
+            nelle verifiche appariranno qui, collegati ai compiti.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

@@ -1,15 +1,15 @@
 import React, { useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
-import type { NoteItem, Subject } from "../types";
+import type { NoteItem, TaskItem } from "../types";
 
 interface NoteViewProps {
   notes: NoteItem[];
-  subjects: Subject[];
+  tasks: TaskItem[];
   onRefresh: () => Promise<void>;
 }
 
-export function NoteView({ notes, subjects, onRefresh }: NoteViewProps) {
+export function NoteView({ notes, tasks, onRefresh }: NoteViewProps) {
   const [title, setTitle] = useState("");
   const [subjectName, setSubjectName] = useState("");
   const [content, setContent] = useState("");
@@ -112,12 +112,12 @@ export function NoteView({ notes, subjects, onRefresh }: NoteViewProps) {
               list="notes-subjects-list"
               value={subjectName}
               onChange={(e) => setSubjectName(e.target.value)}
-              placeholder="Materia (facoltativa)"
+              placeholder="Compito collegato (facoltativo)"
               className="w-full min-h-[46px] px-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900"
             />
             <datalist id="notes-subjects-list">
-              {subjects.map((s) => (
-                <option key={s.id} value={s.name} />
+              {tasks.map((t) => (
+                <option key={t.id} value={t.title} />
               ))}
             </datalist>
           </div>
@@ -169,7 +169,7 @@ export function NoteView({ notes, subjects, onRefresh }: NoteViewProps) {
                     type="text"
                     value={editSubject}
                     onChange={(e) => setEditSubject(e.target.value)}
-                    placeholder="Materia"
+                    placeholder="Compito collegato"
                     className="w-full min-h-[42px] px-3.5 rounded-xl border border-sky-200 text-sm"
                   />
                   <textarea

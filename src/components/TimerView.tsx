@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Circle, Pause, Play, RotateCcw } from "lucide-react";
 import { apiFetch, getTodayRomeISO } from "../lib/api";
-import type { PlannerSession, Subject } from "../types";
+import type { PlannerSession, TaskItem } from "../types";
 
 type TimerMode = "pomodoro" | "pausa_breve" | "pausa_lunga";
 
@@ -59,14 +59,14 @@ function playCompletionChime() {
 }
 
 interface TimerViewProps {
-  subjects: Subject[];
+  tasks: TaskItem[];
   plannerSessions: PlannerSession[];
   onTogglePlannerSession: (session: PlannerSession) => Promise<void>;
   onSessionCompleted: () => Promise<void>;
 }
 
 export function TimerView({
-  subjects,
+  tasks,
   plannerSessions,
   onTogglePlannerSession,
   onSessionCompleted,
@@ -76,7 +76,7 @@ export function TimerView({
     MODE_CONFIG.pomodoro.minutes * 60
   );
   const [running, setRunning] = useState(false);
-  const [selectedSubject, setSelectedSubject] = useState("");
+  const [selectedTask, setSelectedTask] = useState("");
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
   const totalSeconds = MODE_CONFIG[mode].minutes * 60;
@@ -153,7 +153,7 @@ export function TimerView({
           body: JSON.stringify({
             mode: completedMode,
             durationMinutes,
-            subjectName: selectedSubject,
+            subjectName: selectedTask,
           }),
         })
           .then(() => onSessionCompleted())
@@ -162,7 +162,7 @@ export function TimerView({
     }, 250);
 
     return () => window.clearInterval(timer);
-  }, [running, mode, selectedSubject, onSessionCompleted]);
+  }, [running, mode, selectedTask, onSessionCompleted]);
 
   const mins = Math.floor(secondsLeft / 60);
   const secs = secondsLeft % 60;
@@ -176,7 +176,8 @@ export function TimerView({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - progressRatio);
 
-  const subjectMap = new Map(subjects.map((s) => [s.id, s.name]));
+  const taskMap = new Map(tasks.map((t) => [t.id, t.title]));
+  const dueTodayTasks = tasks.filter((t) => t.dueDate === todayISO && t.status !== "fatto");
 
   return (
     <div className="space-y-6">
@@ -295,18 +296,18 @@ export function TimerView({
               htmlFor="timer-subject"
               className="block text-sm font-semibold text-slate-700 mb-2"
             >
-              Materia della sessione (facoltativa)
+              Compito della sessione (facoltativo)
             </label>
             <select
               id="timer-subject"
-              value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
+              value={selectedTask}
+              onChange={(e) => setSelectedTask(e.target.value)}
               className="w-full min-h-[46px] px-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600"
             >
               <option value="">Studio generale</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.name}>
-                  {s.name}
+              {tasks.map((t) => (
+                <option key={t.id} value={t.title}>
+                  {t.title}
                 </option>
               ))}
             </select>
@@ -326,14 +327,17 @@ export function TimerView({
 
           {todaySessions.length === 0 ? (
             <div className="rounded-2xl bg-sky-50/60 border border-sky-100 p-5 text-base text-slate-600 leading-relaxed">
-              Non hai ancora pianificato sessioni per oggi nella sezione
-              Settimana.
+              Non hai ancora pianificato sessioni per oggi nel calendario
+              dei Compiti.
+              {dueTodayTasks.length > 0 && (
+                <> Compiti in scadenza oggi: {dueTodayTasks.map((t) => t.title).join(", ")}.</>
+              )}
             </div>
           ) : (
             <ul className="divide-y divide-sky-100">
               {todaySessions.map((session) => {
-                const subjLabels = session.subjectIds
-                  .map((id) => subjectMap.get(id))
+                const subjLabels = session.taskIds
+                  .map((id) => taskMap.get(id))
                   .filter(Boolean);
                 return (
                   <li key={session.id} className="py-3 first:pt-0 last:pb-0">

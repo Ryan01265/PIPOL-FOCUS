@@ -1,16 +1,16 @@
 import React, { useState } from "react";
 import { RotateCw, Sparkles, Trash2 } from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
-import type { Flashcard, Subject } from "../types";
+import type { Flashcard, TaskItem } from "../types";
 
 interface FlashcardViewProps {
-  subjects: Subject[];
+  tasks: TaskItem[];
   flashcards: Flashcard[];
   onRefresh: () => Promise<void>;
 }
 
 export function FlashcardView({
-  subjects,
+  tasks,
   flashcards,
   onRefresh,
 }: FlashcardViewProps) {
@@ -19,8 +19,7 @@ export function FlashcardView({
   const [flipped, setFlipped] = useState(false);
 
   // Creazione manuale o dai Compiti
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>("");
-  const [selectedTopicTitle, setSelectedTopicTitle] = useState<string>("");
+  const [selectedTaskId, setSelectedTaskId] = useState<string>("");
   const [material, setMaterial] = useState("");
   const [manualFront, setManualFront] = useState("");
   const [manualBack, setManualBack] = useState("");
@@ -38,7 +37,7 @@ export function FlashcardView({
     visibleCards.length > 0 ? currentIndex % visibleCards.length : 0;
   const activeCard = visibleCards[safeIndex] ?? null;
 
-  const chosenSubject = subjects.find((s) => s.id === selectedSubjectId);
+  const chosenTask = tasks.find((t) => t.id === selectedTaskId);
 
   async function handleReview(known: boolean) {
     if (!activeCard) return;
@@ -58,14 +57,8 @@ export function FlashcardView({
     setError(null);
     setInfoMsg(null);
 
-    if (!selectedSubjectId) {
-      setError("Seleziona prima una materia dai tuoi Compiti.");
-      return;
-    }
-    if (!selectedTopicTitle && !material.trim()) {
-      setError(
-        "Seleziona un argomento dei Compiti oppure incolla qualche appunto."
-      );
+    if (!selectedTaskId) {
+      setError("Seleziona prima un compito dai tuoi Compiti.");
       return;
     }
 
@@ -76,15 +69,14 @@ export function FlashcardView({
         {
           method: "POST",
           body: JSON.stringify({
-            subjectId: selectedSubjectId,
-            topicTitle: selectedTopicTitle,
+            taskId: selectedTaskId,
             material: material.trim(),
           }),
         }
       );
       setInfoMsg(
         `Create ${res.flashcards.length} flashcard per ${
-          chosenSubject?.name ?? "la materia"
+          chosenTask?.title ?? "il compito"
         }.`
       );
       setMaterial("");
@@ -112,9 +104,8 @@ export function FlashcardView({
     await apiFetch("/api/flashcards", {
       method: "POST",
       body: JSON.stringify({
-        subjectId: selectedSubjectId || null,
-        subjectName: chosenSubject?.name || "Generale",
-        topicTitle: selectedTopicTitle,
+        taskId: selectedTaskId || null,
+        subjectName: chosenTask?.title || "Generale",
         front: manualFront.trim(),
         back: manualBack.trim(),
       }),
@@ -150,7 +141,7 @@ export function FlashcardView({
 
         <div className="flex items-center gap-2">
           <label htmlFor="fc-filter" className="text-sm font-semibold text-slate-700">
-            Materia:
+            Compito:
           </label>
           <select
             id="fc-filter"
@@ -261,54 +252,31 @@ export function FlashcardView({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <div>
             <label
               htmlFor="fc-subject"
               className="block text-sm font-semibold text-slate-700 mb-1.5"
             >
-              Materia (dai Compiti)
+              Compito (dai Compiti)
             </label>
             <select
               id="fc-subject"
-              value={selectedSubjectId}
+              value={selectedTaskId}
               onChange={(e) => {
-                setSelectedSubjectId(e.target.value);
-                setSelectedTopicTitle("");
-              }}
+                setSelectedTaskId(e.target.value);
+                              }}
               className="w-full min-h-[46px] px-3.5 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900"
             >
-              <option value="">Scegli una materia...</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="fc-topic"
-              className="block text-sm font-semibold text-slate-700 mb-1.5"
-            >
-              Argomento dei Compiti
-            </label>
-            <select
-              id="fc-topic"
-              value={selectedTopicTitle}
-              onChange={(e) => setSelectedTopicTitle(e.target.value)}
-              disabled={!chosenSubject}
-              className="w-full min-h-[46px] px-3.5 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900 disabled:opacity-50"
-            >
-              <option value="">Tutta la materia / manuale</option>
-              {chosenSubject?.topics.map((t) => (
-                <option key={t.id} value={t.title}>
+              <option value="">Scegli un compito...</option>
+              {tasks.map((t) => (
+                <option key={t.id} value={t.id}>
                   {t.title}
                 </option>
               ))}
             </select>
           </div>
+
         </div>
 
         {creationTab === "ai" ? (
@@ -329,7 +297,7 @@ export function FlashcardView({
               <span>
                 {loadingGen
                   ? "Generazione in corso..."
-                  : "Genera flashcard dall'argomento"}
+                  : "Genera flashcard dal compito"}
               </span>
             </button>
           </form>
