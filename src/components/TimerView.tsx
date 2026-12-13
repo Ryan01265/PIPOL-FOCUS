@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { apiFetch, getTodayRomeISO } from "../lib/api";
+import { addDaysISO, apiFetch, getTodayRomeISO } from "../lib/api";
 import type { TaskItem } from "../types";
 
 type TimerMode = "pomodoro" | "pausa_breve" | "pausa_lunga";
@@ -162,7 +162,7 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - progressRatio);
 
-  const dueTodayTasks = tasks.filter((t) => t.dueDate === todayISO && t.status !== "fatto");
+  const dueTomorrowTasks = tasks.filter((t) => t.dueDate === addDaysISO(todayISO, 1) && t.status !== "fatto");
 
   return (
     <div className="space-y-6">
@@ -300,8 +300,8 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
         </section>
 
         <section className="lg:col-span-5 bg-white rounded-3xl border border-sky-100 p-6">
-          <h3 className="text-xl font-bold text-slate-900 mb-4">Compiti in scadenza oggi</h3>
-          {dueTodayTasks.length === 0 ? <p className="rounded-2xl bg-sky-50/60 border border-sky-100 p-5 text-base text-slate-600">Nessun compito in scadenza oggi.</p> : <ul className="space-y-2">{dueTodayTasks.map((t) => <li key={t.id} className="rounded-xl bg-sky-50 px-4 py-3 font-semibold text-slate-900">{t.title} · {t.progress}%</li>)}</ul>}
+          <h3 className="text-xl font-bold text-slate-900 mb-4">Compiti in scadenza domani</h3>
+          {dueTomorrowTasks.length === 0 ? <p className="rounded-2xl bg-sky-50/60 border border-sky-100 p-5 text-base text-slate-600">Nessun compito in scadenza domani.</p> : <ul className="space-y-2">{dueTomorrowTasks.map((t) => <li key={t.id} className="rounded-xl bg-sky-50 px-4 py-3 font-semibold text-slate-900">{t.title} · {t.progress}%</li>)}</ul>}
         </section>
       </div>
     </div>
