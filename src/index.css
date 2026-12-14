@@ -96,3 +96,10 @@
 button, a, select, input, textarea { touch-action: manipulation; }
 button { transition-duration: 60ms !important; }
 button:active { filter: brightness(0.97); }
+
+/* Flashcard flip: leggera, solo transform (GPU), non blocca i pulsanti */
+.fc-scene { perspective: 900px; }
+.fc-inner { position: relative; transform-style: preserve-3d; transition: transform 320ms cubic-bezier(.2,.7,.3,1); will-change: transform; }
+.fc-inner.flipped { transform: rotateY(180deg); }
+.fc-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.fc-back { position: absolute; inset: 0; transform: rotateY(180deg); }

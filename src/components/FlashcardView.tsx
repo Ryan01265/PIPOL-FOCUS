@@ -219,17 +219,26 @@ export function FlashcardView({
           <button
             type="button"
             onClick={() => setFlipped((f) => !f)}
-            className="w-full min-h-[220px] rounded-2xl border border-sky-200 bg-sky-50/50 hover:bg-sky-50 p-6 sm:p-8 flex flex-col items-center justify-center text-center transition-colors cursor-pointer"
+            className="fc-scene w-full text-center cursor-pointer"
+            aria-label="Gira la carta"
           >
-            <span className="text-xs font-bold tracking-wide text-sky-700 mb-3">
-              {flipped ? "Risposta" : "Domanda"}
-            </span>
-            <p className="text-xl sm:text-2xl font-bold text-slate-900 leading-relaxed max-w-2xl">
-              {flipped ? activeCard.back : activeCard.front}
-            </p>
-            <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700">
-              <RotateCw className="w-4 h-4" aria-hidden="true" />
-              <span>Tocca per girare la carta</span>
+            <span key={activeCard.id} className={`fc-inner block min-h-[220px] ${flipped ? "flipped" : ""}`}>
+              <span className="fc-face min-h-[220px] rounded-2xl border border-sky-200 bg-sky-50/50 p-6 sm:p-8 flex flex-col items-center justify-center">
+                <span className="text-xs font-bold tracking-wide text-sky-700 mb-3">Domanda</span>
+                <span className="text-xl sm:text-2xl font-bold text-slate-900 leading-relaxed max-w-2xl">{activeCard.front}</span>
+                <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700">
+                  <RotateCw className="w-4 h-4" aria-hidden="true" />
+                  <span>Tocca per girare la carta</span>
+                </span>
+              </span>
+              <span className="fc-face fc-back min-h-[220px] rounded-2xl border border-sky-300 bg-sky-100/70 p-6 sm:p-8 flex flex-col items-center justify-center">
+                <span className="text-xs font-bold tracking-wide text-sky-700 mb-3">Risposta</span>
+                <span className="text-xl sm:text-2xl font-bold text-slate-900 leading-relaxed max-w-2xl">{activeCard.back}</span>
+                <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-700">
+                  <RotateCw className="w-4 h-4" aria-hidden="true" />
+                  <span>Tocca per girare la carta</span>
+                </span>
+              </span>
             </span>
           </button>
 
