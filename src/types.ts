@@ -45,6 +45,7 @@ export interface Flashcard {
   back: string;
   knownCount: number;
   unknownCount: number;
+  reviewChoice?: "known" | "unknown" | null;
   lastReviewedAt: string | null;
   createdAt: string;
 }

@@ -184,6 +184,7 @@ db.exec(`
     back TEXT NOT NULL,
     known_count INTEGER NOT NULL DEFAULT 0,
     unknown_count INTEGER NOT NULL DEFAULT 0,
+    review_choice TEXT CHECK (review_choice IN ('known','unknown')),
     last_reviewed_at TEXT,
     created_at TEXT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -255,6 +256,12 @@ try {
   // Database nuovi senza colonne legacy: nessuna azione necessaria.
 }
 
+// Una flashcard vale un solo So oppure un solo Non so: normalizza conteggi vecchi.
+const fcColumns = db.prepare("PRAGMA table_info(flashcards)").all() as Array<{name:string}>;
+if (!fcColumns.some(c=>c.name==="review_choice")) db.exec("ALTER TABLE flashcards ADD COLUMN review_choice TEXT");
+db.exec(`UPDATE flashcards SET review_choice=CASE WHEN known_count>0 AND known_count>=unknown_count THEN 'known' WHEN unknown_count>0 THEN 'unknown' ELSE NULL END,
+ known_count=CASE WHEN known_count>0 AND known_count>=unknown_count THEN 1 ELSE 0 END,
+ unknown_count=CASE WHEN unknown_count>0 AND unknown_count>known_count THEN 1 ELSE 0 END`);
 // Migrazione compiti completati: completed_at registra quando un compito
 // diventa fatto (stato "fatto" o progresso 100%). Per i compiti gia fatti
 // nei database esistenti usiamo updated_at, l'ultima modifica conosciuta.

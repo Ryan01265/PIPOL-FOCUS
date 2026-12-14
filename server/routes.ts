@@ -830,7 +830,7 @@ export function createApiRouter(): express.Router {
     (req: AuthenticatedRequest, res: Response) => {
       const rows = db
         .prepare(
-          "SELECT id, subject_id, subject_name, topic_title, front, back, known_count, unknown_count, last_reviewed_at, created_at FROM flashcards WHERE user_id = ? ORDER BY created_at DESC"
+          "SELECT id, subject_id, subject_name, topic_title, front, back, known_count, unknown_count, review_choice, last_reviewed_at, created_at FROM flashcards WHERE user_id = ? ORDER BY created_at DESC"
         )
         .all(req.user!.id) as Array<{
         id: string;
@@ -841,6 +841,7 @@ export function createApiRouter(): express.Router {
         back: string;
         known_count: number;
         unknown_count: number;
+        review_choice: string | null;
         last_reviewed_at: string | null;
         created_at: string;
       }>;
@@ -855,6 +856,7 @@ export function createApiRouter(): express.Router {
           back: r.back,
           knownCount: r.known_count,
           unknownCount: r.unknown_count,
+          reviewChoice: r.review_choice,
           lastReviewedAt: r.last_reviewed_at,
           createdAt: r.created_at,
         })),
@@ -1021,18 +1023,15 @@ export function createApiRouter(): express.Router {
     (req: AuthenticatedRequest, res: Response) => {
       const known = Boolean(req.body?.known);
       const nowIso = new Date().toISOString();
-      const col = known ? "known_count" : "unknown_count";
-      const info = db
-        .prepare(
-          `UPDATE flashcards SET ${col} = ${col} + 1, last_reviewed_at = ? WHERE id = ? AND user_id = ?`
-        )
-        .run(nowIso, req.params.id, req.user!.id);
+      const info = db.prepare(
+          `UPDATE flashcards SET known_count = ?, unknown_count = ?, review_choice = ?, last_reviewed_at = ? WHERE id = ? AND user_id = ?`
+        ).run(known?1:0, known?0:1, known?"known":"unknown", nowIso, req.params.id, req.user!.id);
 
       if (info.changes === 0) {
         res.status(404).json({ error: "Flashcard non trovata." });
         return;
       }
-      res.json({ ok: true });
+      res.json({ ok: true, reviewChoice: known ? "known" : "unknown", knownCount: known?1:0, unknownCount: known?0:1 });
     }
   );
 
