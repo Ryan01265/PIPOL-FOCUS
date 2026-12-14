@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { RotateCw, Sparkles, Trash2 } from "lucide-react";
 import { apiFetch, ApiError } from "../lib/api";
 import type { Flashcard, TaskItem } from "../types";
@@ -28,10 +28,27 @@ export function FlashcardView({
   const [error, setError] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
+  // Scelte ottimistiche: la UI avanza subito, il salvataggio va in background.
+  const [optimistic, setOptimistic] = useState<
+    Record<string, "known" | "unknown">
+  >({});
+  const saveChains = useRef<Record<string, Promise<void>>>({});
+
+  const withOptimistic = flashcards.map((c) => {
+    const choice = optimistic[c.id];
+    if (!choice || choice === c.reviewChoice) return c;
+    return {
+      ...c,
+      reviewChoice: choice,
+      knownCount: choice === "known" ? 1 : 0,
+      unknownCount: choice === "unknown" ? 1 : 0,
+    };
+  });
+
   const visibleCards =
     filterSubject === "tutte"
-      ? flashcards
-      : flashcards.filter((c) => c.subjectName === filterSubject);
+      ? withOptimistic
+      : withOptimistic.filter((c) => c.subjectName === filterSubject);
 
   const safeIndex =
     visibleCards.length > 0 ? currentIndex % visibleCards.length : 0;
@@ -39,17 +56,40 @@ export function FlashcardView({
 
   const chosenTask = tasks.find((t) => t.id === selectedTaskId);
 
-  async function handleReview(known: boolean) {
+  function handleReview(known: boolean) {
     if (!activeCard) return;
-    await apiFetch(`/api/flashcards/${activeCard.id}/review`, {
-      method: "POST",
-      body: JSON.stringify({ known }),
-    });
+    const card = activeCard;
+    const choice = known ? "known" : "unknown";
+    // Avanza subito, anche se la carta era già segnata così.
     setFlipped(false);
     setCurrentIndex((prev) =>
       visibleCards.length > 1 ? (prev + 1) % visibleCards.length : 0
     );
-    await onRefresh();
+    if (card.reviewChoice === choice) return;
+    setOptimistic((prev) => ({ ...prev, [card.id]: choice }));
+    // Salva con calma in background, in serie per carta, con retry.
+    const previous = saveChains.current[card.id] ?? Promise.resolve();
+    saveChains.current[card.id] = previous.then(async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          await apiFetch(`/api/flashcards/${card.id}/review`, {
+            method: "POST",
+            body: JSON.stringify({ known }),
+          });
+          return;
+        } catch {
+          if (attempt < 2)
+            await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+        }
+      }
+      // Fallito dopo i retry: rollback discreto, senza fermare l'utente.
+      setOptimistic((prev) => {
+        const next = { ...prev };
+        if (next[card.id] === choice) delete next[card.id];
+        return next;
+      });
+      setInfoMsg("Una risposta non si è salvata, riprova quando ripassi la carta.");
+    });
   }
 
   async function handleGenerate(e: React.FormEvent) {
@@ -196,14 +236,14 @@ export function FlashcardView({
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
-              disabled={activeCard.reviewChoice==="unknown"} onClick={() => handleReview(false)}
+              onClick={() => handleReview(false)}
               className="min-h-[50px] px-5 py-3 rounded-2xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-base font-bold transition-colors cursor-pointer"
             >
               {activeCard.reviewChoice==="unknown" ? "Non so ✓" : `Non so (${activeCard.unknownCount})`}
             </button>
             <button
               type="button"
-              disabled={activeCard.reviewChoice==="known"} onClick={() => handleReview(true)}
+              onClick={() => handleReview(true)}
               className="min-h-[50px] px-5 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-base font-bold transition-colors cursor-pointer"
             >
               {activeCard.reviewChoice==="known" ? "So ✓" : `So (${activeCard.knownCount})`}
