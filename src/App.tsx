@@ -91,6 +91,9 @@ export default function App() {
     }
   }, []);
 
+  const loadFlashcards = useCallback(async () => { const r=await apiFetch<{flashcards:Flashcard[]}>("/api/flashcards"); setFlashcards(r.flashcards); },[]);
+  const loadExams = useCallback(async () => { const r=await apiFetch<{exams:ExamItem[]}>("/api/exams"); setExams(r.exams); },[]);
+  const loadNotes = useCallback(async () => { const r=await apiFetch<{notes:NoteItem[]}>("/api/notes"); setNotes(r.notes); },[]);
   const handleSessionEstablished = useCallback(
     async (profile: UserProfile, resetOccurred: boolean) => {
       setUser(profile);
@@ -180,7 +183,7 @@ export default function App() {
   return (
     <div className="min-h-dvh bg-[#F4F9FF] text-slate-900 flex flex-col md:flex-row">
       {/* Barra superiore compatta solo mobile */}
-      <header className="md:hidden sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-sky-100 px-4 flex items-center justify-between">
+      <header className="md:hidden sticky top-0 z-30 h-14 bg-white border-b border-sky-100 px-4 flex items-center justify-between">
         <span className="text-lg font-bold tracking-tight text-sky-700 whitespace-nowrap">
           Pipol
         </span>
@@ -280,7 +283,7 @@ export default function App() {
             <FlashcardView
               tasks={tasks}
               flashcards={flashcards}
-              onRefresh={loadAllUserData}
+              onRefresh={loadFlashcards}
             />
           )}
 
@@ -290,7 +293,7 @@ export default function App() {
               exams={exams}
               mondayResetNotice={mondayResetNotice}
               onGoToCompiti={() => selectSection("compiti")}
-              onRefresh={loadAllUserData}
+              onRefresh={loadExams}
             />
           )}
 
@@ -298,7 +301,7 @@ export default function App() {
             <NoteView
               notes={notes}
               tasks={tasks}
-              onRefresh={loadAllUserData}
+              onRefresh={loadNotes}
             />
           )}
 
@@ -310,7 +313,7 @@ export default function App() {
       {/* Navigazione fissa in basso su mobile */}
       <nav
         aria-label="Navigazione mobile"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-sky-100 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-sky-100 pb-safe"
       >
         <div className="grid grid-cols-5 h-16 items-center">
           {MOBILE_PRIMARY_TABS.map((tabId) => {
@@ -355,7 +358,7 @@ export default function App() {
       {/* Sheet mobile per Flashcard, Verifica, Note, Statistiche e Esci */}
       {mobileMenuOpen && (
         <div
-          className="md:hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end"
+          className="md:hidden fixed inset-0 z-50 bg-slate-900/40 flex items-end"
           onClick={() => setMobileMenuOpen(false)}
         >
           <div

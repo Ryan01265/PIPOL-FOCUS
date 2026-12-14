@@ -91,3 +91,8 @@
 .progress-slider:active::-moz-range-thumb {
   transform: scale(1.15);
 }
+
+/* Performance: risposta immediata ai tocchi, niente ritardo/animazioni costose */
+button, a, select, input, textarea { touch-action: manipulation; }
+button { transition-duration: 60ms !important; }
+button:active { filter: brightness(0.97); }

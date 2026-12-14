@@ -2,6 +2,15 @@ import React, { useEffect, useRef, useState } from "react";
 import { apiFetch, ApiError, formatItalianDate } from "../lib/api";
 import type { ExamItem, TaskItem } from "../types";
 
+function ExamCountdown({ initialSeconds }: { initialSeconds: number }) {
+  const [left, setLeft] = useState(initialSeconds);
+  useEffect(() => {
+    const end = Date.now() + initialSeconds * 1000;
+    const t = window.setInterval(() => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 1000);
+    return () => window.clearInterval(t);
+  }, [initialSeconds]);
+  return <>{String(Math.floor(left/60)).padStart(2,"0")}:{String(left%60).padStart(2,"0")}</>;
+}
 interface VerificaViewProps {
   tasks: TaskItem[];
   exams: ExamItem[];
@@ -32,27 +41,18 @@ export function VerificaView({
   // Stato simulazione attiva
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(0);
+  const [initialSeconds, setInitialSeconds] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   const startedAtRef = useRef<number>(0);
 
   const activeExam = exams.find((ex) => ex.id === activeExamId) ?? null;
 
-  useEffect(() => {
-    if (!activeExam || activeExam.status === "completata") return;
-    if (secondsRemaining <= 0) return;
-
-    const timer = window.setInterval(() => {
-      setSecondsRemaining((prev) => Math.max(0, prev - 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [activeExam, secondsRemaining]);
 
   function startSimulation(exam: ExamItem) {
     setError(null);
     setActiveExamId(exam.id);
     setAnswers(exam.answers ?? {});
-    setSecondsRemaining(exam.durationSeconds || 900);
+    setInitialSeconds(exam.durationSeconds || 900);
     startedAtRef.current = Date.now();
   }
 
@@ -120,6 +120,7 @@ export function VerificaView({
   }
 
   async function handleDeleteExam(examId: string) {
+    if (!window.confirm("Eliminare questa verifica e il suo voto salvato?")) return;
     if (activeExamId === examId) {
       setActiveExamId(null);
     }
@@ -127,11 +128,6 @@ export function VerificaView({
     await onRefresh();
   }
 
-  const mins = Math.floor(secondsRemaining / 60);
-  const secs = secondsRemaining % 60;
-  const formattedTimer = `${String(mins).padStart(2, "0")}:${String(
-    secs
-  ).padStart(2, "0")}`;
 
   return (
     <div className="space-y-6">
@@ -175,7 +171,7 @@ export function VerificaView({
                     Tempo rimasto
                   </p>
                   <p className="font-mono-num text-xl font-bold text-slate-900">
-                    {formattedTimer}
+                    <ExamCountdown key={activeExam.id} initialSeconds={initialSeconds} />
                   </p>
                 </div>
               ) : (

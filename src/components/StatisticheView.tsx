@@ -11,7 +11,7 @@ function WeekRecap() {
   const month=Number(today.slice(5,7));
   const season=month===12||month<=2?{e:"❄️",label:"Week Recap invernale",cls:"from-sky-100 to-indigo-100"}:month<=5?{e:"🌸",label:"Week Recap primaverile",cls:"from-pink-100 to-emerald-100"}:month<=8?{e:"☀️",label:"Week Recap estivo",cls:"from-amber-100 to-sky-100"}:{e:"🍂",label:"Week Recap autunnale",cls:"from-orange-100 to-amber-100"};
   return <section className={`relative overflow-hidden rounded-3xl border border-sky-100 bg-gradient-to-br ${season.cls} p-6`}>
-    <div aria-hidden className="pointer-events-none absolute inset-0 text-2xl opacity-70"><span className="absolute left-4 top-3 animate-bounce">{season.e}</span><span className="absolute right-8 top-6 animate-pulse">{season.e}</span><span className="absolute right-20 bottom-4 animate-bounce">{season.e}</span></div>
+    <div aria-hidden className="pointer-events-none absolute inset-0 text-2xl opacity-70"><span className="absolute left-4 top-3 ">{season.e}</span><span className="absolute right-8 top-6 ">{season.e}</span><span className="absolute right-20 bottom-4 ">{season.e}</span></div>
     <div className="relative"><h3 className="text-2xl font-bold text-slate-900">{season.e} {season.label}</h3><p className="text-sm text-slate-600">Solo per oggi, domenica: la tua settimana in breve.</p>
     {err&&<p className="mt-3 text-base">{err}</p>}{!data&&!err&&<p className="mt-3 text-base">Genero il recap della settimana…</p>}
     {data&&<><p className="mt-4 text-base leading-relaxed text-slate-800">{data.text}</p>

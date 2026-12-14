@@ -117,6 +117,7 @@ export function FlashcardView({
   }
 
   async function handleDelete(id: string) {
+    if (!window.confirm("Eliminare questa flashcard?")) return;
     await apiFetch(`/api/flashcards/${id}`, { method: "DELETE" });
     setFlipped(false);
     await onRefresh();
@@ -360,7 +361,7 @@ export function FlashcardView({
                   onClick={() => {
                     setCurrentIndex(idx);
                     setFlipped(false);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    window.scrollTo({ top: 0 });
                   }}
                   className="text-left flex-1 min-w-0 cursor-pointer"
                 >
@@ -377,10 +378,10 @@ export function FlashcardView({
                 <button
                   type="button"
                   onClick={() => handleDelete(card.id)}
-                  className="min-h-[40px] min-w-[40px] rounded-lg text-slate-400 hover:text-red-700 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                  className="min-h-[40px] px-2 rounded-lg text-red-700 text-sm font-semibold inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
                   aria-label="Elimina flashcard"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-4 h-4" /> Elimina
                 </button>
               </li>
             ))}
