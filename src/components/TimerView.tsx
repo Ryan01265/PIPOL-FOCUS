@@ -50,9 +50,11 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
   const [selectedTask, setSelectedTask] = useState("");
   const [breakType, setBreakType] = useState("Riposo");
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const totalSeconds = durations[mode] * 60;
   const endTimestampRef = useRef<number | null>(null);
+  const savingRef = useRef(false);
 
   const todayISO = getTodayRomeISO();
 
@@ -85,18 +87,74 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
     setRunning(false);
   }
 
+  async function postSession(durationMinutes: number, subjectName: string) {
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        await apiFetch("/api/study-sessions", { method: "POST", body: JSON.stringify({ mode: "pomodoro", durationMinutes, subjectName }) });
+        return;
+      } catch (error) {
+        lastError = error;
+        if (attempt < 2) await new Promise((resolve) => window.setTimeout(resolve, 700 * (attempt + 1)));
+      }
+    }
+    throw lastError;
+  }
+
   async function handleSaveNow() {
-    const elapsedSeconds = Math.max(0, totalSeconds - secondsLeft);
+    if (savingRef.current || mode !== "pomodoro") return;
+    const remaining = running && endTimestampRef.current
+      ? Math.max(0, Math.ceil((endTimestampRef.current - Date.now()) / 1000))
+      : secondsLeft;
+    const elapsedSeconds = Math.max(0, totalSeconds - remaining);
     if (elapsedSeconds <= 0) { setStatusBanner("Avvia prima il timer: non c'è ancora una sessione da salvare."); return; }
     const durationMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
-    setRunning(false); endTimestampRef.current = null;
+    const subjectName = selectedTask;
+    // Fine sessione subito: mai lasciarla in pausa se il salvataggio fallisce.
+    savingRef.current = true; setSaving(true);
+    setRunning(false); endTimestampRef.current = null; setSecondsLeft(totalSeconds);
+    setStatusBanner(`Sessione finita: salvo ${durationMinutes} minuti...`);
     try {
-      await apiFetch("/api/study-sessions", { method: "POST", body: JSON.stringify({ mode: mode === "pausa" ? "pausa_breve" : "pomodoro", durationMinutes, subjectName: selectedTask }) });
-      await onSessionCompleted();
-      setStatusBanner(`Sessione salvata: ${durationMinutes} minuti registrati. Timer interrotto.`);
-      setSecondsLeft(totalSeconds);
-    } catch { setStatusBanner("Salvataggio non riuscito, riprova."); }
+      await postSession(durationMinutes, subjectName);
+      setStatusBanner(`Sessione salvata: ${durationMinutes} minuti registrati.`);
+      // Il refresh dati non deve trasformare un salvataggio riuscito in errore.
+      onSessionCompleted().catch(() => {});
+    } catch {
+      // Conserva la sessione sul dispositivo e riprova alla prossima apertura del Timer.
+      try {
+        const key = "pipol-focus-pending-sessions";
+        const pending = JSON.parse(window.localStorage.getItem(key) || "[]") as unknown[];
+        pending.push({ durationMinutes, subjectName, queuedAt: new Date().toISOString() });
+        window.localStorage.setItem(key, JSON.stringify(pending));
+      } catch { /* storage non disponibile */ }
+      setStatusBanner(`Sessione finita (${durationMinutes} minuti): salvataggio in attesa, riprovo automaticamente.`);
+    } finally {
+      savingRef.current = false; setSaving(false);
+    }
   }
+
+  // Recupera eventuali sessioni finite ma non salvate (rete/account) senza duplicarle a ogni render.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const key = "pipol-focus-pending-sessions";
+        const pending = JSON.parse(window.localStorage.getItem(key) || "[]") as Array<{ durationMinutes: number; subjectName: string }>;
+        if (!pending.length) return;
+        const remaining: typeof pending = [];
+        for (const item of pending) {
+          try { await postSession(item.durationMinutes, item.subjectName || ""); }
+          catch { remaining.push(item); }
+        }
+        if (cancelled) return;
+        if (remaining.length) window.localStorage.setItem(key, JSON.stringify(remaining));
+        else window.localStorage.removeItem(key);
+        if (remaining.length < pending.length) onSessionCompleted().catch(() => {});
+      } catch { /* nessuna sessione in attesa valida */ }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   function changeDuration(next: number) {
     const minutes = Math.max(1, Math.min(180, Math.round(next) || MODE_CONFIG[mode].defaultMinutes));
     setDurations((prev) => ({ ...prev, [mode]: minutes }));
@@ -258,14 +316,15 @@ export function TimerView({ tasks, onSessionCompleted }: TimerViewProps) {
                 <span>Pausa</span>
               </button>
             )}
-            {running && mode === "pomodoro" && (
+            {mode === "pomodoro" && (running || secondsLeft < totalSeconds) && (
             <button
               type="button"
+              disabled={saving}
               onClick={handleSaveNow}
               className="min-h-[52px] px-5 py-3 rounded-2xl border border-sky-200 bg-white hover:bg-sky-50 text-slate-800 text-base font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <Save className="w-5 h-5" aria-hidden="true" />
-              <span>Salva sessione ora</span>
+              <span>{saving ? "Salvo..." : "Salva sessione ora"}</span>
             </button>
             )}
           </div>
