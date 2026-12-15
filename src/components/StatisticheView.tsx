@@ -30,6 +30,10 @@ interface StatisticheViewProps {
 
 export function StatisticheView({ stats, tasks, onRefresh }: StatisticheViewProps & { onRefresh?: () => Promise<void> }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [manualSubject, setManualSubject] = useState("");
+  const [manualMinutes, setManualMinutes] = useState("25");
+  const [manualSaving, setManualSaving] = useState(false);
+  const [manualMessage, setManualMessage] = useState("");
   if (!stats) {
     return (
       <div className="bg-white rounded-3xl border border-sky-100 p-8 text-base text-slate-600">
@@ -158,6 +162,33 @@ export function StatisticheView({ stats, tasks, onRefresh }: StatisticheViewProp
             </ul>
           </div>
         )}
+      </section>
+
+      <section className="bg-white rounded-3xl border border-sky-100 p-6 space-y-4">
+        <h3 className="text-xl font-bold text-slate-900">Aggiungi sessione manuale</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px_auto] gap-3 items-end">
+          <label className="text-sm font-semibold text-slate-700">Materia / compito
+            <select aria-label="Materia o compito della sessione manuale" value={manualSubject} onChange={(e)=>setManualSubject(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-xl border border-sky-200 bg-sky-50/50 px-3 font-semibold text-slate-900">
+              <option value="">Studio generale</option>
+              {tasks.map(t=><option key={t.id} value={t.title}>{t.title}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-semibold text-slate-700">Minuti
+            <input aria-label="Minuti della sessione manuale" type="number" min="1" max="180" inputMode="numeric" value={manualMinutes} onChange={(e)=>setManualMinutes(e.target.value)} className="mt-1 w-full min-h-[44px] rounded-xl border border-sky-200 bg-sky-50/50 px-3 font-semibold text-slate-900" />
+          </label>
+          <button type="button" disabled={manualSaving} onClick={async()=>{
+            const durationMinutes=Math.round(Number(manualMinutes));
+            if(!Number.isFinite(durationMinutes)||durationMinutes<1||durationMinutes>180){setManualMessage("Inserisci minuti da 1 a 180.");return;}
+            setManualSaving(true); setManualMessage("");
+            try{
+              await apiFetch("/api/study-sessions",{method:"POST",body:JSON.stringify({mode:"pomodoro",durationMinutes,subjectName:manualSubject})});
+              setManualMessage(`Sessione salvata: ${manualSubject||"Studio generale"} · ${durationMinutes} min.`);
+              await onRefresh?.();
+            }catch{setManualMessage("Salvataggio non riuscito, riprova.");}
+            finally{setManualSaving(false);}
+          }} className="min-h-[44px] px-5 rounded-xl bg-sky-600 text-white font-bold disabled:opacity-60">{manualSaving?"Salvo…":"Salva sessione"}</button>
+        </div>
+        {manualMessage&&<p className="text-sm font-semibold text-slate-700">{manualMessage}</p>}
       </section>
 
       <section className="bg-white rounded-3xl border border-sky-100 p-6 space-y-3">
