@@ -15,6 +15,7 @@ export function FlashcardView({
   onRefresh,
 }: FlashcardViewProps) {
   const [filterSubject, setFilterSubject] = useState<string>("tutte");
+  const [filterStatus, setFilterStatus] = useState<"tutte"|"da-ripassare"|"known"|"unknown">("tutte");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
 
@@ -45,10 +46,17 @@ export function FlashcardView({
     };
   });
 
-  const visibleCards =
+  const subjectCards =
     filterSubject === "tutte"
       ? withOptimistic
       : withOptimistic.filter((c) => c.subjectName === filterSubject);
+  const knownCards = subjectCards.filter((c) => c.reviewChoice === "known");
+  const unknownCards = subjectCards.filter((c) => c.reviewChoice === "unknown");
+  const todoCards = subjectCards.filter((c) => !c.reviewChoice);
+  const visibleCards =
+    filterStatus === "known" ? knownCards :
+    filterStatus === "unknown" ? unknownCards :
+    filterStatus === "da-ripassare" ? todoCards : subjectCards;
 
   const safeIndex =
     visibleCards.length > 0 ? currentIndex % visibleCards.length : 0;
@@ -62,7 +70,9 @@ export function FlashcardView({
     const choice = known ? "known" : "unknown";
     // Avanza subito, anche se la carta era già segnata così.
     setFlipped(false);
+    const leavesList = (filterStatus === "known" && !known) || (filterStatus === "unknown" && known) || filterStatus === "da-ripassare";
     setCurrentIndex((prev) =>
+      leavesList ? Math.min(prev, Math.max(visibleCards.length - 2, 0)) :
       visibleCards.length > 1 ? (prev + 1) % visibleCards.length : 0
     );
     if (card.reviewChoice === choice) return;
@@ -204,6 +214,21 @@ export function FlashcardView({
         </div>
       </div>
 
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="tablist" aria-label="Liste flashcard">
+        {([
+          ["tutte", `Tutte (${subjectCards.length})`],
+          ["da-ripassare", `Da ripassare (${todoCards.length})`],
+          ["known", `So (${knownCards.length})`],
+          ["unknown", `Non so (${unknownCards.length})`],
+        ] as const).map(([value,label]) => (
+          <button key={value} type="button" role="tab" aria-selected={filterStatus===value}
+            onClick={() => { setFilterStatus(value); setCurrentIndex(0); setFlipped(false); }}
+            className={`min-h-[46px] px-3 rounded-2xl border text-base font-bold cursor-pointer ${filterStatus===value ? "bg-sky-600 border-sky-600 text-white" : "bg-white border-sky-200 text-slate-800"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
       {activeCard ? (
         <section className="bg-white rounded-3xl border border-sky-100 p-6 sm:p-8 space-y-5">
           <div className="flex items-center justify-between text-sm text-slate-500">
@@ -262,7 +287,7 @@ export function FlashcardView({
       ) : (
         <div className="bg-white rounded-3xl border border-sky-100 p-8 text-center">
           <p className="text-lg font-semibold text-slate-800">
-            Nessuna flashcard disponibile
+            {filterStatus==="known" ? "Nessuna carta nella lista So" : filterStatus==="unknown" ? "Nessuna carta nella lista Non so" : filterStatus==="da-ripassare" ? "Nessuna carta da ripassare" : "Nessuna flashcard disponibile"}
           </p>
           <p className="text-base text-slate-600 mt-1">
             Genera carte automaticamente dai tuoi Compiti o creane una a mano
@@ -397,7 +422,7 @@ export function FlashcardView({
       {visibleCards.length > 0 && (
         <section className="bg-white rounded-3xl border border-sky-100 p-5 sm:p-6 space-y-3">
           <h3 className="text-lg font-bold text-slate-900">
-            Elenco carte ({visibleCards.length})
+            {filterStatus==="known" ? "Lista So" : filterStatus==="unknown" ? "Lista Non so" : filterStatus==="da-ripassare" ? "Lista da ripassare" : "Elenco carte"} ({visibleCards.length})
           </h3>
           <ul className="divide-y divide-sky-100">
             {visibleCards.map((card, idx) => (
@@ -420,8 +445,7 @@ export function FlashcardView({
                   <p className="text-sm text-slate-600 mt-0.5">{card.back}</p>
                   <p className="text-xs text-slate-500 mt-1">
                     {card.subjectName}
-                    {card.topicTitle ? ` · ${card.topicTitle}` : ""} · So{" "}
-                    {card.knownCount} · Non so {card.unknownCount}
+                    {card.topicTitle ? ` · ${card.topicTitle}` : ""} · {card.reviewChoice==="known" ? "So ✓" : card.reviewChoice==="unknown" ? "Non so ✓" : "Da ripassare"}
                   </p>
                 </button>
                 <button
