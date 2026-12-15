@@ -30,6 +30,8 @@ interface StatisticheViewProps {
 
 export function StatisticheView({ stats, tasks, onRefresh }: StatisticheViewProps & { onRefresh?: () => Promise<void> }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
   const [manualSubject, setManualSubject] = useState("");
   const [manualMinutes, setManualMinutes] = useState("25");
   const [manualSaving, setManualSaving] = useState(false);
@@ -202,29 +204,30 @@ export function StatisticheView({ stats, tasks, onRefresh }: StatisticheViewProp
         ) : (
           <ul className="divide-y divide-sky-100">
             {stats.recentSessions.map((s) => (
-              <li
-                key={s.id}
-                className="py-2.5 flex items-center justify-between gap-3 text-base"
-              >
-                <div>
-                  <span className="font-semibold text-slate-900">Studio</span>
-                    <select aria-label="Materia della sessione registrata" value={s.subjectName || ""} onChange={async(e)=>{await apiFetch(`/api/study-sessions/${s.id}`,{method:"PATCH",body:JSON.stringify({subjectName:e.target.value})}); await onRefresh?.();}} className="ml-2 min-h-[40px] max-w-[220px] rounded-xl border border-sky-200 bg-sky-50/50 px-2 font-semibold text-slate-900"><option value="">Studio generale</option>{tasks.map(t=><option key={t.id} value={t.title}>{t.title}</option>)}{s.subjectName && !tasks.some(t=>t.title===s.subjectName) && <option value={s.subjectName}>{s.subjectName}</option>}</select>
-
-                  <span className="text-sm text-slate-500 block">
-                    {formatItalianDate(s.studyDate)}
-                  </span>
+              <li key={s.id} className="py-4 text-base">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-900">Studio</span>
+                      <span className="font-mono-num font-bold text-sky-700">{s.durationMinutes} min</span>
+                      <span className="text-sm text-slate-500">{formatItalianDate(s.studyDate)}</span>
+                    </div>
+                    <select aria-label="Materia della sessione registrata" value={s.subjectName || ""} onChange={async(e)=>{await apiFetch(`/api/study-sessions/${s.id}`,{method:"PATCH",body:JSON.stringify({subjectName:e.target.value})}); await onRefresh?.();}} className="mt-2 min-h-[52px] w-full touch-manipulation rounded-xl border border-sky-200 bg-sky-50/50 px-3 text-base font-semibold text-slate-900 sm:max-w-[320px]"><option value="">Studio generale</option>{tasks.map(t=><option key={t.id} value={t.title}>{t.title}</option>)}{s.subjectName && !tasks.some(t=>t.title===s.subjectName) && <option value={s.subjectName}>{s.subjectName}</option>}</select>
+                  </div>
+                  {confirmDeleteId !== s.id && (
+                    <button type="button" onClick={()=>{setDeleteError(""); setConfirmDeleteId(s.id);}} className="min-h-[56px] w-full touch-manipulation select-none rounded-2xl border-2 border-red-300 bg-red-50 px-5 text-base font-bold text-red-700 active:bg-red-100 sm:w-auto sm:min-w-[170px]">Elimina record</button>
+                  )}
                 </div>
-                <span className="font-mono-num font-semibold text-sky-700 shrink-0">
-                  {s.durationMinutes} min
-                </span>
-                {confirmDeleteId === s.id ? (
-                  <span className="flex items-center gap-2 shrink-0">
-                    <span className="text-sm font-semibold text-red-800">Eliminare record?</span>
-                    <button type="button" onClick={async()=>{await apiFetch(`/api/study-sessions/${s.id}`,{method:"DELETE"}); setConfirmDeleteId(null); await onRefresh?.();}} className="min-h-[40px] px-3 rounded-xl bg-red-600 text-white font-semibold">Sì, elimina</button>
-                    <button type="button" onClick={()=>setConfirmDeleteId(null)} className="min-h-[40px] px-3 rounded-xl border border-slate-200 font-semibold">Annulla</button>
-                  </span>
-                ) : (
-                  <button type="button" onClick={()=>setConfirmDeleteId(s.id)} className="min-h-[40px] px-3 rounded-xl border border-red-200 text-red-700 font-semibold shrink-0">Elimina record</button>
+                {confirmDeleteId === s.id && (
+                  <div role="alert" className="mt-3 rounded-2xl border-2 border-red-300 bg-red-50 p-4">
+                    <p className="text-base font-bold text-red-900">Eliminare questo record?</p>
+                    <p className="mt-1 text-sm font-semibold text-red-800">{s.subjectName || "Studio generale"} · {s.durationMinutes} min · {formatItalianDate(s.studyDate)}</p>
+                    {deleteError && <p className="mt-2 text-sm font-bold text-red-800">{deleteError}</p>}
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <button type="button" disabled={deletingId===s.id} onClick={async()=>{setDeletingId(s.id); setDeleteError(""); try{await apiFetch(`/api/study-sessions/${s.id}`,{method:"DELETE"}); setConfirmDeleteId(null); await onRefresh?.();}catch{setDeleteError("Eliminazione non riuscita, riprova.");}finally{setDeletingId(null);}}} className="min-h-[56px] w-full touch-manipulation select-none rounded-2xl bg-red-600 px-5 text-base font-bold text-white active:bg-red-700 disabled:opacity-60">{deletingId===s.id?"Elimino…":"Sì, elimina"}</button>
+                      <button type="button" disabled={deletingId===s.id} onClick={()=>{setConfirmDeleteId(null); setDeleteError("");}} className="min-h-[56px] w-full touch-manipulation select-none rounded-2xl border-2 border-slate-300 bg-white px-5 text-base font-bold text-slate-800 active:bg-slate-100 disabled:opacity-60">Annulla</button>
+                    </div>
+                  </div>
                 )}
               </li>
             ))}
