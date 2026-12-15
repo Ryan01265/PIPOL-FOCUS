@@ -273,14 +273,14 @@ export function FlashcardView({
               onClick={() => handleReview(false)}
               className="min-h-[50px] px-5 py-3 rounded-2xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-base font-bold transition-colors cursor-pointer"
             >
-              {activeCard.reviewChoice==="unknown" ? "Non so ✓" : `Non so (${activeCard.unknownCount})`}
+              {`Non so (${unknownCards.length})${activeCard.reviewChoice==="unknown" ? " ✓" : ""}`}
             </button>
             <button
               type="button"
               onClick={() => handleReview(true)}
               className="min-h-[50px] px-5 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white text-base font-bold transition-colors cursor-pointer"
             >
-              {activeCard.reviewChoice==="known" ? "So ✓" : `So (${activeCard.knownCount})`}
+              {`So (${knownCards.length})${activeCard.reviewChoice==="known" ? " ✓" : ""}`}
             </button>
           </div>
         </section>
