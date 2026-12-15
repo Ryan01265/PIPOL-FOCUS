@@ -28,6 +28,7 @@ export function FlashcardView({
   const [loadingGen, setLoadingGen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Scelte ottimistiche: la UI avanza subito, il salvataggio va in background.
   const [optimistic, setOptimistic] = useState<
@@ -167,8 +168,8 @@ export function FlashcardView({
   }
 
   async function handleDelete(id: string) {
-    if (!window.confirm("Eliminare questa flashcard?")) return;
     await apiFetch(`/api/flashcards/${id}`, { method: "DELETE" });
+    setConfirmDeleteId(null);
     setFlipped(false);
     await onRefresh();
   }
@@ -448,14 +449,21 @@ export function FlashcardView({
                     {card.topicTitle ? ` · ${card.topicTitle}` : ""} · {card.reviewChoice==="known" ? "So ✓" : card.reviewChoice==="unknown" ? "Non so ✓" : "Da ripassare"}
                   </p>
                 </button>
+                {confirmDeleteId === card.id ? (
+                  <span className="flex flex-col sm:flex-row gap-1 shrink-0">
+                    <button type="button" onClick={() => handleDelete(card.id)} className="min-h-[40px] px-3 rounded-lg bg-red-600 text-white text-sm font-bold cursor-pointer">Sì, elimina</button>
+                    <button type="button" onClick={() => setConfirmDeleteId(null)} className="min-h-[40px] px-3 rounded-lg border border-slate-300 text-slate-700 text-sm font-semibold cursor-pointer">Annulla</button>
+                  </span>
+                ) : (
                 <button
                   type="button"
-                  onClick={() => handleDelete(card.id)}
+                  onClick={() => setConfirmDeleteId(card.id)}
                   className="min-h-[40px] px-2 rounded-lg text-red-700 text-sm font-semibold inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
                   aria-label="Elimina flashcard"
                 >
                   <Trash2 className="w-4 h-4" /> Elimina
                 </button>
+                )}
               </li>
             ))}
           </ul>

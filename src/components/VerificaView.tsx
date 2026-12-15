@@ -37,6 +37,7 @@ export function VerificaView({
   const [promptText, setPromptText] = useState("");
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Stato simulazione attiva
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
@@ -120,7 +121,7 @@ export function VerificaView({
   }
 
   async function handleDeleteExam(examId: string) {
-    if (!window.confirm("Eliminare questa verifica e il suo voto salvato?")) return;
+    setConfirmDeleteId(null);
     if (activeExamId === examId) {
       setActiveExamId(null);
     }
@@ -478,13 +479,21 @@ export function VerificaView({
                           ? "Rivedi correzione"
                           : "Avvia simulazione"}
                       </button>
+                      {confirmDeleteId === exam.id ? (
+                        <>
+                          <span className="text-sm font-semibold text-red-800">Eliminare verifica e voto?</span>
+                          <button type="button" onClick={() => handleDeleteExam(exam.id)} className="min-h-[44px] px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-bold cursor-pointer">Sì, elimina</button>
+                          <button type="button" onClick={() => setConfirmDeleteId(null)} className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold cursor-pointer">Annulla</button>
+                        </>
+                      ) : (
                       <button
                         type="button"
-                        onClick={() => handleDeleteExam(exam.id)}
+                        onClick={() => setConfirmDeleteId(exam.id)}
                         className="min-h-[44px] px-4 py-2 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-700 text-sm font-semibold cursor-pointer"
                       >
                         Elimina
                       </button>
+                      )}
                     </div>
                   </article>
                 ))}
