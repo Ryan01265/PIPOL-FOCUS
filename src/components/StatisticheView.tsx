@@ -29,6 +29,7 @@ interface StatisticheViewProps {
 }
 
 export function StatisticheView({ stats, tasks, onRefresh }: StatisticheViewProps & { onRefresh?: () => Promise<void> }) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   if (!stats) {
     return (
       <div className="bg-white rounded-3xl border border-sky-100 p-8 text-base text-slate-600">
@@ -185,7 +186,15 @@ export function StatisticheView({ stats, tasks, onRefresh }: StatisticheViewProp
                 <span className="font-mono-num font-semibold text-sky-700 shrink-0">
                   {s.durationMinutes} min
                 </span>
-                <button type="button" onClick={async()=>{if(confirm("Eliminare questo record di studio?")){await apiFetch(`/api/study-sessions/${s.id}`,{method:"DELETE"}); await onRefresh?.();}}} className="min-h-[40px] px-3 rounded-xl border border-red-200 text-red-700 font-semibold">Elimina record</button>
+                {confirmDeleteId === s.id ? (
+                  <span className="flex items-center gap-2 shrink-0">
+                    <span className="text-sm font-semibold text-red-800">Eliminare record?</span>
+                    <button type="button" onClick={async()=>{await apiFetch(`/api/study-sessions/${s.id}`,{method:"DELETE"}); setConfirmDeleteId(null); await onRefresh?.();}} className="min-h-[40px] px-3 rounded-xl bg-red-600 text-white font-semibold">Sì, elimina</button>
+                    <button type="button" onClick={()=>setConfirmDeleteId(null)} className="min-h-[40px] px-3 rounded-xl border border-slate-200 font-semibold">Annulla</button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={()=>setConfirmDeleteId(s.id)} className="min-h-[40px] px-3 rounded-xl border border-red-200 text-red-700 font-semibold shrink-0">Elimina record</button>
+                )}
               </li>
             ))}
           </ul>
