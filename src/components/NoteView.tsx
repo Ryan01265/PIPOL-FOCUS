@@ -24,7 +24,7 @@ export function NoteView({ notes, tasks, onRefresh }: NoteViewProps) {
     e.preventDefault();
     setError(null);
     if (!title.trim() && !content.trim()) {
-      setError("Scrivi almeno un titolo o il testo della nota.");
+      setError("Scrivi almeno un titolo o il testo dell'appunto.");
       return;
     }
     try {
@@ -41,7 +41,7 @@ export function NoteView({ notes, tasks, onRefresh }: NoteViewProps) {
       setContent("");
       await onRefresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Errore salvataggio nota.");
+      setError(err instanceof ApiError ? err.message : "Errore salvataggio appunto.");
     }
   }
 
@@ -78,7 +78,7 @@ export function NoteView({ notes, tasks, onRefresh }: NoteViewProps) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
-            Note
+            Appunti
           </h2>
           <p className="text-base text-slate-600 mt-1">
             Appunti rapidi salvati nel tuo account su tutti i dispositivi.
@@ -89,7 +89,7 @@ export function NoteView({ notes, tasks, onRefresh }: NoteViewProps) {
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cerca nelle note..."
+          placeholder="Cerca negli appunti..."
           className="min-h-[44px] sm:w-64 px-4 rounded-xl border border-sky-200 bg-white text-base text-slate-900 placeholder:text-slate-400"
         />
       </div>
@@ -103,7 +103,7 @@ export function NoteView({ notes, tasks, onRefresh }: NoteViewProps) {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Titolo della nota"
+            placeholder="Titolo dell'appunto"
             className="min-h-[46px] px-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900"
           />
           <div>
@@ -126,7 +126,7 @@ export function NoteView({ notes, tasks, onRefresh }: NoteViewProps) {
           rows={3}
           value={content}
           onChange={(e) => setContent(e.target.value)}
-          placeholder="Scrivi qui la tua nota rapida..."
+          placeholder="Scrivi qui il tuo appunto rapido..."
           className="w-full p-4 rounded-xl border border-sky-200 bg-sky-50/40 text-base text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-sky-600 focus:bg-white"
         />
         {error && (
@@ -142,13 +142,13 @@ export function NoteView({ notes, tasks, onRefresh }: NoteViewProps) {
           className="min-h-[48px] px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-base font-semibold inline-flex items-center gap-2 cursor-pointer"
         >
           <Plus className="w-5 h-5" aria-hidden="true" />
-          <span>Salva nota</span>
+          <span>Salva appunto</span>
         </button>
       </form>
 
       {filtered.length === 0 ? (
         <div className="bg-white rounded-3xl border border-sky-100 p-8 text-center text-base text-slate-600">
-          Nessuna nota trovata.
+          Nessun appunto trovato.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

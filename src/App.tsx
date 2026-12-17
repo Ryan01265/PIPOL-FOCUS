@@ -8,6 +8,8 @@ import {
   LogOut,
   Menu,
   NotebookPen,
+  Pause,
+  Play,
   X,
 } from "lucide-react";
 import { AuthScreen } from "./components/AuthScreen";
@@ -18,6 +20,7 @@ import { VerificaView } from "./components/VerificaView";
 import { NoteView } from "./components/NoteView";
 import { StatisticheView } from "./components/StatisticheView";
 import { apiFetch } from "./lib/api";
+import { usePersistentTimer } from "./lib/usePersistentTimer";
 import { migrateLegacyLocalStorageIfPresent } from "./lib/legacyMigration";
 import type {
   ExamItem,
@@ -38,7 +41,7 @@ const NAV_ITEMS: Array<{
   { id: "compiti", label: "Compiti", icon: CheckSquare },
   { id: "flashcard", label: "Flashcard", icon: Layers },
   { id: "verifica", label: "Verifica", icon: FileCheck2 },
-  { id: "note", label: "Note", icon: NotebookPen },
+  { id: "note", label: "Appunti", icon: NotebookPen },
   { id: "statistiche", label: "Statistiche", icon: BarChart3 },
 ];
 
@@ -91,6 +94,7 @@ export default function App() {
     }
   }, []);
 
+  const timer = usePersistentTimer(Boolean(user), loadAllUserData);
   const loadFlashcards = useCallback(async () => { const r=await apiFetch<{flashcards:Flashcard[]}>("/api/flashcards"); setFlashcards(r.flashcards); },[]);
   const loadExams = useCallback(async () => { const r=await apiFetch<{exams:ExamItem[]}>("/api/exams"); setExams(r.exams); },[]);
   const loadNotes = useCallback(async () => { const r=await apiFetch<{notes:NoteItem[]}>("/api/notes"); setNotes(r.notes); },[]);
@@ -265,7 +269,7 @@ export default function App() {
           )}
 
           {activeSection === "timer" && (
-<TimerView tasks={tasks} onSessionCompleted={loadAllUserData} />
+<TimerView tasks={tasks} timer={timer} />
           )}
 
           {activeSection === "compiti" && (
@@ -309,6 +313,20 @@ export default function App() {
 
         </div>
       </main>
+
+
+      {activeSection !== "timer" && (timer.running || timer.secondsLeft < timer.totalSeconds) && (
+        <div className="fixed top-16 md:top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 sm:gap-3 rounded-full bg-slate-900 text-white pl-4 pr-2 py-2 shadow-xl max-w-[94vw]" role="status" aria-label="Timer in corso">
+          <button type="button" onClick={() => selectSection("timer")} className="flex items-center gap-2 min-w-0 cursor-pointer">
+            <Clock className="w-4 h-4 shrink-0 text-sky-300" aria-hidden="true" />
+            <span className="font-mono-num font-bold tabular-nums">{String(Math.floor(timer.secondsLeft/60)).padStart(2,"0")}:{String(timer.secondsLeft%60).padStart(2,"0")}</span>
+            <span className="text-sm truncate">{timer.mode === "pausa" ? `Pausa · ${timer.breakType}` : (timer.selectedTask || "Studio")}{timer.running ? "" : " · in pausa"}</span>
+          </button>
+          <button type="button" onClick={timer.running ? timer.pause : timer.start} aria-label={timer.running ? "Metti in pausa il timer" : "Riprendi il timer"} className="min-h-[36px] min-w-[36px] rounded-full bg-sky-600 hover:bg-sky-500 inline-flex items-center justify-center cursor-pointer shrink-0">
+            {timer.running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+          </button>
+        </div>
+      )}
 
       {/* Navigazione fissa in basso su mobile */}
       <nav
@@ -355,7 +373,7 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Sheet mobile per Flashcard, Verifica, Note, Statistiche e Esci */}
+      {/* Sheet mobile per Flashcard, Verifica, Appunti, Statistiche e Esci */}
       {mobileMenuOpen && (
         <div
           className="md:hidden fixed inset-0 z-50 bg-slate-900/40 flex items-end"
