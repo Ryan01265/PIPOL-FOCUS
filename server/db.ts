@@ -284,7 +284,7 @@ db.exec(`
     ON tasks(status, completed_at);
 `);
 
-export const COMPLETED_TASK_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+export const COMPLETED_TASK_RETENTION_MS = 1 * 24 * 60 * 60 * 1000;
 
 interface TaskReferenceRow {
   id: string;
@@ -366,7 +366,7 @@ export function deleteTaskForUser(taskId: string, userId: string): boolean {
 }
 
 /**
- * Elimina i compiti completati da piu di 7 giorni. Se userId e presente,
+ * Elimina i compiti completati da piu di 1 giorno. Se userId e presente,
  * limita la pulizia a quell'account (usato alle richieste Compiti).
  */
 export function cleanupExpiredCompletedTasks(

@@ -645,7 +645,7 @@ export function createApiRouter(): express.Router {
       const wasDone = existing.status === "fatto" || existing.progress >= 100;
       const isDone = status === "fatto" || progress >= 100;
       // La data di completamento parte solo alla transizione a fatto:
-      // modifiche successive non rimandano la cancellazione dopo 7 giorni.
+      // modifiche successive non rimandano la cancellazione dopo 1 giorno.
       // Se torna da fare, completed_at si azzera.
       const completedAt = !isDone
         ? null
